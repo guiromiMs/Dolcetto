@@ -34,22 +34,33 @@ document.addEventListener("DOMContentLoaded", () => {
         return "chip_bajo";
     }
 
+    // Marca el checkbox al escribir, pero NO lo desmarca si se borra el texto
     inputFolio.addEventListener("input", () => {
-        chkFolio.checked = inputFolio.value.trim() !== "";
+        if (inputFolio.value.trim() !== "") {
+            chkFolio.checked = true;
+        }
     });
 
     [inputFechaInicial, inputFechaFinal].forEach((campoFecha) => {
         campoFecha.addEventListener("change", () => {
-            chkFecha.checked = Boolean(inputFechaInicial.value || inputFechaFinal.value);
+            if (inputFechaInicial.value || inputFechaFinal.value) {
+                chkFecha.checked = true;
+            }
         });
     });
 
     selCajero.addEventListener("change", () => {
-        chkCajero.checked = selCajero.value !== "";
+        if (selCajero.value !== "") {
+            chkCajero.checked = true;
+        }
     });
 
     chkFolio.addEventListener("change", () => {
-        if (!chkFolio.checked) inputFolio.value = "";
+        if (chkFolio.checked) {
+            inputFolio.focus();
+        } else {
+            inputFolio.value = "";
+        }
     });
 
     chkFecha.addEventListener("change", () => {
@@ -69,8 +80,21 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
             if (!resp.ok || !datos.ok) return;
 
+            const soloCajeros = (datos.cajeros || []).filter((c) => {
+                const usuario = String(c.usuario || "").trim().toLowerCase();
+                const nombre = String(c.nombre || "").trim().toLowerCase();
+                const rol = String(c.rol || "").trim().toLowerCase();
+
+                return (
+                    usuario !== "admin" &&
+                    rol !== "administrador" &&
+                    rol !== "admin" &&
+                    !nombre.includes("administrador")
+                );
+            });
+
             selCajero.innerHTML = '<option value="">Todos los cajeros</option>';
-            datos.cajeros.forEach((c) => {
+            soloCajeros.forEach((c) => {
                 const option = document.createElement("option");
                 option.value = c.usuario;
                 option.textContent = `${c.nombre} (${c.usuario})`;
@@ -238,7 +262,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 0);
     });
 
-    // Deja listos los enlaces de Ver detalle y Reimprimir para que tu compañera agregue su lógica
+    // enlaces listos de Ver detalle y Reimprimir para que la giros agregue la lógica
     tbodyVentas.addEventListener("click", (e) => {
         const enlace = e.target.closest(".btn_ver_detalle, .btn_reimprimir");
         if (enlace) {
@@ -260,4 +284,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     inicializarHistorialVentas();
+
+    window.addEventListener("focus", () => consultarVentas(paginaActual)); /* AGREGUÉ NUEVO GABRIELA */
 });

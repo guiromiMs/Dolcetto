@@ -9,7 +9,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = seccionesPaso1[1].querySelector("tbody");
     const contenedorPaginacion = seccionesPaso1[1].querySelector(".dol_paginacion");
 
-    
+    // Agregar botón "Limpiar" junto a "Buscar venta"
+    const btnLimpiarBusqueda = document.createElement("button");
+    btnLimpiarBusqueda.type = "button";
+    btnLimpiarBusqueda.id = "btn-limpiar-busqueda-dev";
+    btnLimpiarBusqueda.className = "boton_sec";
+    btnLimpiarBusqueda.textContent = "Limpiar";
+    btnLimpiarBusqueda.style.height = "fit-content";
+    btnLimpiarBusqueda.style.alignSelf = "flex-end";
+    formBuscar.appendChild(btnLimpiarBusqueda);
+
+    // Crear contenedor para el Paso 2 (Detalle y confirmación)
     const contenedorPaso2 = document.createElement("div");
     contenedorPaso2.id = "paso-2-devolucion";
     contenedorPaso2.style.display = "none";
@@ -46,7 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 </table>
             </div>
             <p class="nota nota_tabla">La cantidad a devolver no puede superar lo disponible.</p>
-            <p class="msj_error oculto" id="msj_error_dev">La cantidad supera lo vendido menos las devoluciones anteriores.</p>
+            <p class="msj_error oculto" id="msj_error_dev" role="alert"></p>
             <div class="barra_total barra_pad">
                 <div class="resumen_devolucion">
                     <p>Unidades a devolver <strong id="unidades_dev_op">0</strong></p>
@@ -54,12 +64,24 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
                 <div class="acciones_total">
                     <button type="button" class="boton_sec" id="btn-cancelar-dev">Cancelar</button>
-                    <button type="button" class="boton_ok" id="btn-confirmar-dev">Confirmar devolución</button>
+                    <button
+                        type="button"
+                        class="boton_ok"
+                        id="btn-confirmar-dev"
+                        style="background-color: #b42318; color: #ffffff; border: none;"
+                    >Confirmar devolución</button>
                 </div>
             </div>
         </section>
     `;
     main.appendChild(contenedorPaso2);
+
+    // Banner inferior discreto en Paso 1
+    const bannerPaso1 = document.createElement("p");
+    bannerPaso1.id = "msj_paso1_dev";
+    bannerPaso1.className = "msj_error oculto";
+    bannerPaso1.style.marginTop = "0.75rem";
+    seccionesPaso1[1].appendChild(bannerPaso1);
 
     const elFolioVenta = document.getElementById("dev-folio-venta");
     const elFechaVenta = document.getElementById("dev-fecha-venta");
@@ -81,6 +103,29 @@ document.addEventListener("DOMContentLoaded", () => {
         maximumFractionDigits: 2
     });
 
+    function mostrarMensajeEnPantalla(elemento, texto, tipo = "error") {
+        elemento.textContent = texto;
+        elemento.classList.remove("oculto");
+        if (tipo === "ok") {
+            elemento.style.color = "#067647";
+            elemento.style.backgroundColor = "#ecfdf3";
+            elemento.style.border = "1px solid #abefc6";
+            elemento.style.padding = "0.65rem 1rem";
+            elemento.style.borderRadius = "10px";
+        } else {
+            elemento.style.color = "#b42318";
+            elemento.style.backgroundColor = "";
+            elemento.style.border = "";
+            elemento.style.padding = "";
+            elemento.style.borderRadius = "";
+        }
+    }
+
+    function ocultarMensaje(elemento) {
+        elemento.textContent = "";
+        elemento.classList.add("oculto");
+    }
+
     function obtenerUsuarioSesion() {
         try {
             return JSON.parse(sessionStorage.getItem("usuario"));
@@ -95,6 +140,7 @@ document.addEventListener("DOMContentLoaded", () => {
             pasos[1].classList.remove("activo");
             seccionesPaso1.forEach((sec) => (sec.style.display = ""));
             contenedorPaso2.style.display = "none";
+            ocultarMensaje(msjErrorDev);
             ventaSeleccionada = null;
             renglonesDevolucion = [];
         } else {
@@ -102,6 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
             pasos[1].classList.add("activo");
             seccionesPaso1.forEach((sec) => (sec.style.display = "none"));
             contenedorPaso2.style.display = "";
+            ocultarMensaje(bannerPaso1);
         }
     }
 
@@ -148,7 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
             tbodyVentas.innerHTML = `
                 <tr>
                     <td colspan="5" style="text-align: center; padding: 1.25rem;">
-                        No se encontraron ventas con esos criterios.
+                        No se encontraron ventas con productos disponibles por devolver.
                     </td>
                 </tr>
             `;
@@ -215,6 +262,7 @@ document.addEventListener("DOMContentLoaded", () => {
         elUnidadesDev.textContent = String(totalUnidades);
         elImporteDev.textContent = formatoMoneda.format(totalImporte);
         btnConfirmarDev.disabled = totalUnidades <= 0;
+        btnConfirmarDev.style.opacity = totalUnidades <= 0 ? "0.55" : "1";
     }
 
     function renderizarDetallePaso2() {
@@ -224,7 +272,6 @@ document.addEventListener("DOMContentLoaded", () => {
         elTotalVenta.textContent = `$${formatoMoneda.format(ventaSeleccionada.total)}`;
 
         tbodyDetalle.innerHTML = "";
-        msjErrorDev.classList.add("oculto");
 
         renglonesDevolucion.forEach((item, idx) => {
             const tr = document.createElement("tr");
@@ -271,12 +318,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function seleccionarVenta(folio) {
+        ocultarMensaje(bannerPaso1);
         try {
             const resp = await fetch(`/api/devoluciones/venta/${encodeURIComponent(folio)}`);
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                alert(datos.mensaje || "No se pudo cargar el detalle de la venta.");
+                mostrarMensajeEnPantalla(
+                    bannerPaso1,
+                    datos.mensaje || "No se pudo cargar el detalle de la venta.",
+                    "error"
+                );
                 return;
             }
 
@@ -288,18 +340,32 @@ document.addEventListener("DOMContentLoaded", () => {
                 motivoOtro: ""
             }));
 
+            ocultarMensaje(msjErrorDev);
             mostrarPaso(2);
             renderizarDetallePaso2();
         } catch (error) {
             console.error("Error al seleccionar venta:", error);
-            alert("Error de conexión al cargar los productos de la venta.");
+            mostrarMensajeEnPantalla(
+                bannerPaso1,
+                "Error de conexión al cargar los productos de la venta.",
+                "error"
+            );
         }
     }
 
     // Eventos Paso 1
     formBuscar.addEventListener("submit", (e) => {
         e.preventDefault();
+        ocultarMensaje(bannerPaso1);
         cargarVentas(1);
+    });
+
+    btnLimpiarBusqueda.addEventListener("click", () => {
+        inputFolio.value = "";
+        inputFecha.value = "";
+        ocultarMensaje(bannerPaso1);
+        cargarVentas(1);
+        inputFolio.focus();
     });
 
     tbodyVentas.addEventListener("click", (e) => {
@@ -316,7 +382,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const item = renglonesDevolucion[idx];
             if (item && item.cantidadDevolver > 0) {
                 item.cantidadDevolver--;
-                msjErrorDev.classList.add("oculto");
+                ocultarMensaje(msjErrorDev);
                 renderizarDetallePaso2();
             }
             return;
@@ -329,11 +395,15 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!item) return;
 
             if (item.cantidadDevolver >= item.disponible) {
-                msjErrorDev.classList.remove("oculto");
+                mostrarMensajeEnPantalla(
+                    msjErrorDev,
+                    "La cantidad supera lo vendido menos las devoluciones anteriores.",
+                    "error"
+                );
                 return;
             }
             item.cantidadDevolver++;
-            msjErrorDev.classList.add("oculto");
+            ocultarMensaje(msjErrorDev);
             renderizarDetallePaso2();
         }
     });
@@ -346,7 +416,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!item) return;
 
         item.motivo = sel.value;
+        ocultarMensaje(msjErrorDev);
         renderizarDetallePaso2();
+
+        if (sel.value === "otro") {
+            const inputOtro = tbodyDetalle.querySelector(`.inp-motivo-otro[data-idx="${idx}"]`);
+            if (inputOtro) inputOtro.focus();
+        }
     });
 
     tbodyDetalle.addEventListener("input", (e) => {
@@ -356,6 +432,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const item = renglonesDevolucion[idx];
         if (item) {
             item.motivoOtro = inp.value;
+            if (inp.value.trim() !== "") {
+                ocultarMensaje(msjErrorDev);
+            }
         }
     });
 
@@ -368,8 +447,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const usuarioSesion = obtenerUsuarioSesion();
         if (!usuarioSesion || !usuarioSesion.id) {
-            alert("No se detectó la sesión del operador. Inicia sesión nuevamente.");
-            window.location.replace("index.html");
+            mostrarMensajeEnPantalla(
+                msjErrorDev,
+                "No se detectó la sesión del operador. Inicia sesión nuevamente.",
+                "error"
+            );
+            setTimeout(() => window.location.replace("index.html"), 1200);
             return;
         }
 
@@ -377,19 +460,31 @@ document.addEventListener("DOMContentLoaded", () => {
             .filter((r) => r.cantidadDevolver > 0)
             .map((r) => ({
                 productoId: r.producto_id,
+                nombre: r.nombre,
                 cantidad: r.cantidadDevolver,
                 motivo: r.motivo,
                 motivoOtro: r.motivoOtro
             }));
 
         if (itemsAEnviar.length === 0) {
-            alert("Aumenta la cantidad a devolver de al menos un producto.");
+            mostrarMensajeEnPantalla(
+                msjErrorDev,
+                "Aumenta la cantidad a devolver de al menos un producto.",
+                "error"
+            );
             return;
         }
 
-        for (const it of itemsAEnviar) {
-            if (it.motivo === "otro" && !it.motivoOtro.trim()) {
-                alert("Escribe el motivo específico en los productos marcados con 'Otro'.");
+        for (let i = 0; i < renglonesDevolucion.length; i++) {
+            const r = renglonesDevolucion[i];
+            if (r.cantidadDevolver > 0 && r.motivo === "otro" && !r.motivoOtro.trim()) {
+                mostrarMensajeEnPantalla(
+                    msjErrorDev,
+                    `Escribe el motivo específico en el campo de texto para "${r.nombre}".`,
+                    "error"
+                );
+                const inputOtro = tbodyDetalle.querySelector(`.inp-motivo-otro[data-idx="${i}"]`);
+                if (inputOtro) inputOtro.focus();
                 return;
             }
         }
@@ -397,6 +492,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             btnConfirmarDev.disabled = true;
             btnConfirmarDev.textContent = "Registrando...";
+            ocultarMensaje(msjErrorDev);
 
             const resp = await fetch("/api/devoluciones", {
                 method: "POST",
@@ -410,36 +506,50 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                alert(datos.mensaje || "No se pudo registrar la devolución.");
+                mostrarMensajeEnPantalla(
+                    msjErrorDev,
+                    datos.mensaje || "No se pudo registrar la devolución.",
+                    "error"
+                );
                 btnConfirmarDev.disabled = false;
                 btnConfirmarDev.textContent = "Confirmar devolución";
                 return;
             }
 
-            // Deja disponible el comprobante para el mOdulo de impresiOn
+            // Deja disponible el comprobante para el módulo de impresión
             window.ultimaDevolucionDolcetto = datos.devolucion;
             window.dispatchEvent(
                 new CustomEvent("dolcetto:devolucion-completada", { detail: datos.devolucion })
             );
 
-            alert(
-                `Devolución ${datos.devolucion.folioFormateado} registrada por $${formatoMoneda.format(
-                    datos.devolucion.total_devuelto
-                )}. El stock fue reingresado al inventario.`
-            );
-
             btnConfirmarDev.textContent = "Confirmar devolución";
             mostrarPaso(1);
-            await cargarVentas(paginaActual);
+            await cargarVentas(1);
+
+            mostrarMensajeEnPantalla(
+                bannerPaso1,
+                `Devolución ${datos.devolucion.folioFormateado} registrada (venta ${
+                    datos.devolucion.ventaFolioFormateado
+                }) por $${formatoMoneda.format(
+                    datos.devolucion.total_devuelto
+                )}. El stock fue reingresado al inventario.`,
+                "ok"
+            );
         } catch (error) {
             console.error("Error al confirmar devolución:", error);
-            alert("Error de conexión al registrar la devolución.");
+            mostrarMensajeEnPantalla(
+                msjErrorDev,
+                "Error de conexión al registrar la devolución.",
+                "error"
+            );
             btnConfirmarDev.disabled = false;
             btnConfirmarDev.textContent = "Confirmar devolución";
         }
     });
 
-    // Cargar listado inicial de ventas
+    // Cargar listado inicial de ventas con productos disponibles
     mostrarPaso(1);
     cargarVentas(1);
+
+    window.addEventListener("focus", () => { if (contenedorPaso2.style.display === "none") cargarVentas(paginaActual); }); /* AGREGUE NUEVO GABRIELA */
 });

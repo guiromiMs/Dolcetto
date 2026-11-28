@@ -20,6 +20,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnPagar = panelVenta.querySelector(".btn-pagar");
     const btnVaciar = panelVenta.querySelector(".btn-vaciar");
 
+    // Banner de mensajes integrado dentro de "Venta actual" 
+    const bannerVenta = document.createElement("p");
+    bannerVenta.id = "msj_venta_operador";
+    bannerVenta.setAttribute("role", "alert");
+    bannerVenta.style.display = "none";
+    bannerVenta.style.marginTop = "0.75rem";
+    bannerVenta.style.padding = "0.65rem 0.85rem";
+    bannerVenta.style.borderRadius = "10px";
+    bannerVenta.style.fontSize = "0.88rem";
+    bannerVenta.style.fontWeight = "500";
+    panelVenta.appendChild(bannerVenta);
+
     // Contenedor dinámico para la lista de artículos del carrito dentro de "Venta actual"
     const listaCarrito = document.createElement("div");
     listaCarrito.id = "lista-carrito-venta";
@@ -35,11 +47,39 @@ document.addEventListener("DOMContentLoaded", () => {
     let carrito = []; // [{ id, codigo_consulta, nombre, precio, stockMax, cantidad }]
     let cantidadSelector = 0;
     let timerBusqueda = null;
+    let timerBanner = null;
 
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
     });
+
+    function mostrarAvisoVenta(texto, tipo = "error") {
+        clearTimeout(timerBanner);
+        bannerVenta.textContent = texto;
+        bannerVenta.style.display = "block";
+
+        if (tipo === "ok") {
+            bannerVenta.style.color = "#067647";
+            bannerVenta.style.backgroundColor = "#ecfdf3";
+            bannerVenta.style.border = "1px solid #abefc6";
+        } else {
+            bannerVenta.style.color = "#b42318";
+            bannerVenta.style.backgroundColor = "#fef3f2";
+            bannerVenta.style.border = "1px solid #fecdca";
+        }
+
+        timerBanner = setTimeout(() => {
+            bannerVenta.style.display = "none";
+            bannerVenta.textContent = "";
+        }, 5000);
+    }
+
+    function ocultarAvisoVenta() {
+        clearTimeout(timerBanner);
+        bannerVenta.style.display = "none";
+        bannerVenta.textContent = "";
+    }
 
     function obtenerUsuarioSesion() {
         try {
@@ -72,7 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!producto) return;
 
         if (producto.cantidad <= 0) {
-            alert(`El producto "${producto.nombre}" no tiene existencias disponibles.`);
+            mostrarAvisoVenta(`El producto "${producto.nombre}" no tiene existencias disponibles.`, "error");
             return;
         }
 
@@ -81,11 +121,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const nuevaCantidadTotal = cantidadActualEnCarrito + cantidadSolicitada;
 
         if (nuevaCantidadTotal > producto.cantidad) {
-            alert(
-                `Stock insuficiente para "${producto.nombre}". Solo hay ${producto.cantidad} disponibles.`
+            mostrarAvisoVenta(
+                `Stock insuficiente para "${producto.nombre}". Solo hay ${producto.cantidad} disponibles.`,
+                "error"
             );
             return;
         }
+
+        ocultarAvisoVenta();
 
         if (existente) {
             existente.cantidad = nuevaCantidadTotal;
@@ -114,11 +157,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (nuevaCantidad <= 0) {
             carrito.splice(indice, 1);
+            ocultarAvisoVenta();
         } else if (nuevaCantidad > item.stockMax) {
-            alert(`Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`);
+            mostrarAvisoVenta(`Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`, "error");
             return;
         } else {
             item.cantidad = nuevaCantidad;
+            ocultarAvisoVenta();
         }
 
         renderizarCarrito();
@@ -275,7 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Lectura con escáner de código de barras / QR (al presionar Enter o terminar el escaneo)
+    // Lectura con escáner de código de barras / QR
     inputCodigo.addEventListener("keydown", async (e) => {
         if (e.key !== "Enter") return;
         e.preventDefault();
@@ -286,7 +331,6 @@ document.addEventListener("DOMContentLoaded", () => {
         inputCodigo.value = "";
         const cant = obtenerCantidadParaAgregar();
 
-        // Primero busca en memoria si ya está cargado; si no, consulta directo a SQLite
         const enMemoria = catalogoProductos.find(
             (p) => p.codigo_consulta.toLowerCase() === codigoEscaneado.toLowerCase()
         );
@@ -303,7 +347,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                alert(datos.mensaje || `No se encontró el código "${codigoEscaneado}".`);
+                mostrarAvisoVenta(
+                    datos.mensaje || `No se encontró el código "${codigoEscaneado}".`,
+                    "error"
+                );
                 inputCodigo.focus();
                 return;
             }
@@ -311,13 +358,13 @@ document.addEventListener("DOMContentLoaded", () => {
             agregarProductoAlCarrito(datos.producto, cant);
         } catch (error) {
             console.error("Error al escanear código:", error);
-            alert("No se pudo consultar el código escaneado.");
+            mostrarAvisoVenta("No se pudo consultar el código escaneado.", "error");
         } finally {
             inputCodigo.focus();
         }
     });
 
-    // Búsqueda en tiempo real por nombre
+    // Busqueda en tiempo real por nombre
     inputBuscarNombre.addEventListener("input", () => {
         clearTimeout(timerBusqueda);
         timerBusqueda = setTimeout(() => {
@@ -330,6 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (carrito.length === 0) return;
         carrito = [];
         actualizarContadorVisual(0);
+        ocultarAvisoVenta();
         renderizarCarrito();
         inputCodigo.focus();
     });
@@ -340,8 +388,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const usuarioSesion = obtenerUsuarioSesion();
         if (!usuarioSesion || !usuarioSesion.id) {
-            alert("No se detectó la sesión del operador. Inicia sesión nuevamente.");
-            window.location.replace("index.html");
+            mostrarAvisoVenta(
+                "No se detectó la sesión del operador. Inicia sesión nuevamente.",
+                "error"
+            );
+            setTimeout(() => window.location.replace("index.html"), 1200);
             return;
         }
 
@@ -356,6 +407,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             btnPagar.disabled = true;
             btnPagar.textContent = "Registrando venta...";
+            ocultarAvisoVenta();
 
             const resp = await fetch("/api/venta-operador/cobrar", {
                 method: "POST",
@@ -365,7 +417,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                alert(datos.mensaje || "No se pudo registrar la venta.");
+                mostrarAvisoVenta(datos.mensaje || "No se pudo registrar la venta.", "error");
                 renderizarCarrito();
                 return;
             }
@@ -376,18 +428,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 new CustomEvent("dolcetto:venta-completada", { detail: datos.venta })
             );
 
-            alert(
-                `Venta ${datos.venta.folioFormateado} registrada por $${formatoMoneda.format(datos.venta.total)}.`
-            );
-
             carrito = [];
             actualizarContadorVisual(0);
             renderizarCarrito();
             await cargarProductos(inputBuscarNombre.value.trim());
+
+            mostrarAvisoVenta(
+                `Venta ${datos.venta.folioFormateado} registrada por $${formatoMoneda.format(
+                    datos.venta.total
+                )}.`,
+                "ok"
+            );
             inputCodigo.focus();
         } catch (error) {
             console.error("Error al cobrar venta:", error);
-            alert("Error de conexión al intentar registrar la venta.");
+            mostrarAvisoVenta("Error de conexión al intentar registrar la venta.", "error");
             renderizarCarrito();
         }
     });
@@ -397,4 +452,6 @@ document.addEventListener("DOMContentLoaded", () => {
     cargarProductos().then(() => {
         inputCodigo.focus();
     });
+
+    window.addEventListener("focus", () => cargarProductos(inputBuscarNombre.value.trim())); /* AGREGUE NUEVO GABRIELA */
 });

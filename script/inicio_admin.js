@@ -173,4 +173,5 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     inicializarInicio();
+    window.addEventListener("focus", inicializarInicio);
 });

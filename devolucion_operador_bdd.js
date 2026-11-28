@@ -1,10 +1,28 @@
 const db = require('./db/conexion');
 
 /**
- * Busca ventas paginadas para el Paso 1 de devolucion_operador.html.
+ * Busca ventas paginadas que aún tengan al menos 1 producto disponible por devolver.
  */
 function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite = 5 } = {}) {
-  const condiciones = [];
+  const condiciones = [
+    // Solo ventas con unidades pendientes por devolver (vendido > ya_devuelto)
+    `EXISTS (
+      SELECT 1
+      FROM DETALLE_VENTAS dv
+      WHERE dv.venta_folio = v.folio
+      GROUP BY dv.producto_id
+      HAVING SUM(dv.cantidad) > COALESCE(
+        (
+          SELECT SUM(dd.cantidad)
+          FROM DETALLE_DEVOLUCIONES dd
+          JOIN DEVOLUCIONES d ON d.folio = dd.devolucion_folio
+          WHERE d.venta_folio = v.folio
+            AND dd.producto_id = dv.producto_id
+        ),
+        0
+      )
+    )`
+  ];
   const parametros = [];
 
   const folioTexto = String(folio || '').trim();
@@ -25,7 +43,7 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
     parametros.push(fechaTexto);
   }
 
-  const whereSQL = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
+  const whereSQL = `WHERE ${condiciones.join(' AND ')}`;
 
   const totalRow = db
     .prepare(
@@ -76,7 +94,7 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
 }
 
 /**
- * Obtiene el encabezado de una venta y sus productos con cálculo de piezas ya devueltas.
+  Obtiene el encabezado de una venta y sus productos con calculo de piezas ya devueltas
  */
 function obtenerDetalleVentaDevolucion(folioInput) {
   const limpio = String(folioInput || '').trim().replace(/^v-?/i, '');

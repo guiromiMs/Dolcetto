@@ -36,8 +36,8 @@ function obtenerResumenInicio(umbralStockBajo = 10) {
   const filaProductos = db
     .prepare(
       `SELECT
-         COUNT(CASE WHEN LOWER(estado) = 'activo' AND cantidad > 0 THEN 1 END) AS activos,
-         COUNT(CASE WHEN LOWER(estado) = 'activo' AND cantidad <= ? THEN 1 END) AS stock_bajo
+         COUNT(CASE WHEN LOWER(TRIM(estado)) = 'activo' THEN 1 END) AS activos,
+         COUNT(CASE WHEN LOWER(TRIM(estado)) = 'activo' AND cantidad <= ? THEN 1 END) AS stock_bajo
        FROM PRODUCTOS`
     )
     .get(umbral);
