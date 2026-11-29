@@ -2,42 +2,20 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const { validarInicioSesion } = require('./login');
-const {
-  crearProducto,
-  obtenerImagen,
-  listarProductos,
-  obtenerProductoPorId,
-  actualizarProducto
-} = require('./productos');
+const { crearProducto, obtenerImagen, listarProductos, obtenerProductoPorId, actualizarProducto } = require('./productos');
 const compras = require('./compras');
 //AGREGUÉ, GABRIELA TODO ESTE CONST
 const { obtenerResumenInicio } = require('./inicio_bdd');
 const { listarCajerosVentas, listarVentas } = require('./historial_ventas_bdd');
-const {
-  listarUsuarios,
-  crearUsuario,
-  actualizarUsuario,
-  eliminarUsuario
-} = require('./usuarios_bdd');
-const {
-  listarProductosParaVenta,
-  buscarProductoPorCodigo,
-  registrarVenta
-} = require('./venta_operador_bdd');
-const {
-  buscarVentasParaDevolucion,
-  obtenerDetalleVentaDevolucion,
-  registrarDevolucion
-} = require('./devolucion_operador_bdd');
-//AGREGUÉ, GABRIELA
-
+const { listarUsuarios } = require('./usuarios_bdd');
+const { listarProductosParaVenta, buscarProductoPorCodigo, registrarVenta } = require('./venta_operador_bdd');
+const { buscarVentasParaDevolucion, obtenerDetalleVentaDevolucion, registrarDevolucion } = require('./devolucion_operador_bdd');
+//AGREGUÉ, GABRIELa
 const app = express();
 app.use(express.json());
-
 // Multer recibe los formularios con archivos. memoryStorage deja la imagen en memoria (Buffer)
 // para guardarla como BLOB en SQLite, sin crear archivos en disco. Maximo 2 MB.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
-
 // publicacion de las carpetas que se ocupa para el estilo
 app.use('/estilos', express.static(path.join(__dirname, 'estilos')));
 app.use('/imagenes', express.static(path.join(__dirname, 'imagenes')));
@@ -53,14 +31,12 @@ app.use((req, res, next) => {
   }
   next();
 });
-
 // Ruta de inicio de sesion
 app.post('/api/login', (req, res) => {
   const { usuario, password } = req.body;
   const resultado = validarInicioSesion(usuario, password);
   res.status(resultado.ok ? 200 : 401).json(resultado);
 });
-
 // Listar productos con busqueda, filtros y paginacion
 app.get('/api/productos', (req, res) => {
   try {
@@ -107,7 +83,6 @@ app.post('/api/productos', (req, res) => {
     }
   });
 });
-
 // Actualizar producto existente por ID
 app.put('/api/productos/:id', (req, res) => {
   upload.single('imagen')(req, res, (errorSubida) => {
@@ -136,28 +111,16 @@ app.get('/api/productos/:id/imagen', (req, res) => {
   res.setHeader('Content-Type', fila.imagen_mime || 'image/jpeg');
   res.send(fila.imagen);
 });
-
-/* QUITE TODO ESTO, GABRIELA
-app.get('/inicio_bdd.js', (req, res) => {
-  res.sendFile(require('path').join(__dirname, 'inicio_bdd.js'));
-});
-
-
-app.listen(3000, () => console.log('Dolcetto en http://localhost:3000'));
-*/
-
-//PARA PONER TODO ESTO, GABRIELA
-// Resumen general para inicio_admin.html
+// Resumen general para inicio_admin
 app.get('/api/inicio', (req, res) => {
   try {
     res.json(obtenerResumenInicio(req.query.umbral));
   } catch (e) {
     console.error('Error al cargar el resumen de inicio:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudo cargar el resumen de inicio.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudo cargar el resumen de inicio' });
   }
 });
-
-// Lista de cajeros para el filtro de historial_ventas.html
+// Lista de cajeros para el filtro de historial_ventas
 app.get('/api/ventas/cajeros', (req, res) => {
   try {
     res.json({ ok: true, cajeros: listarCajerosVentas() });
@@ -166,7 +129,6 @@ app.get('/api/ventas/cajeros', (req, res) => {
     res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los cajeros.' });
   }
 });
-
 // Historial de ventas con filtros y paginacion
 app.get('/api/ventas', (req, res) => {
   try {
@@ -176,8 +138,7 @@ app.get('/api/ventas', (req, res) => {
     res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar las ventas.' });
   }
 });
-
-// Gestion de usuarios (conectado a usuarios_bdd.js)
+// Gestion de usuarios conectado a usuarios_bdd
 app.get('/api/usuarios', (req, res) => {
   try {
     res.json({ ok: true, usuarios: listarUsuarios() });
@@ -217,7 +178,7 @@ app.delete('/api/usuarios/:id', (req, res) => {
   }
 });
 
-// Pantalla Venta Operador (conectado a venta_operador_bdd.js)
+// Pantalla Venta Operador
 app.get('/api/venta-operador/productos', (req, res) => {
   try {
     res.json({ ok: true, productos: listarProductosParaVenta(req.query.q) });
@@ -250,7 +211,7 @@ app.post('/api/venta-operador/cobrar', (req, res) => {
   }
 });
 
-// Pantalla Devolucion Operador (conectado a devolucion_operador_bdd.js)
+// Pantalla Devolucion Operador conectado a devolucion_operador_bdd
 app.get('/api/devoluciones/ventas', (req, res) => {
   try {
     res.json(buscarVentasParaDevolucion(req.query));
@@ -279,7 +240,7 @@ app.post('/api/devoluciones', (req, res) => {
     res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la devolucion.' });
   }
 });
-// ---------- Compras (compras.js) ----------
+// COMPRAS
 
 // Folio que tendra la siguiente compra (solo se muestra; el real lo asigna SQLite al guardar)
 app.get('/api/compras/siguiente-folio', (req, res) => {
