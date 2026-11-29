@@ -8,8 +8,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="estilos/estilos.css">
     <script src="script/sesion.js" defer></script>
-    <script src="script/sesion.js" defer></script> <!-- EDITE GABRIELA -->
-    <script src="script/inicio_admin.js" defer></script> <!-- EDITE GABRIELAA -->
+    <script src="script/sesion.js" defer></script> <!-- enlaza -->
+    <script src="script/inicio_admin.js" defer></script> <!-- Aqui se enlaza con la js, defer hace que el script espere a que todo el HTML este dibujado antes de ejecutarse -->
 </head>
 <body>
     <header class="encabezado">
@@ -94,7 +94,7 @@
                                 <th class="col_accion" scope="col"></th>
                             </tr>
                         </thead>
-                        <tbody id="cuerpo_movimientos">
+                        <tbody id="cuerpo_movimientos"> <!-- tabla guardada en inicio_admin.js como const tbodyMovimientos-->
                             <!-- FILA DE EJEMPLO: JavaScript la repetirá por cada registro -->
                             <tr>
                                 <td class="col_folio">V-0042</td>
@@ -127,7 +127,7 @@
                                 <th class="col_compra" scope="col"></th>
                             </tr>
                         </thead>
-                        <tbody id="cuerpo_inv_bajo">
+                        <tbody id="cuerpo_inv_bajo"> <!-- tabla guardada en inicio_admin.js como const const tbodyInvBajo-->
                             <!-- FILA DE EJEMPLO: JavaScript la repetirá por cada registro -->
                             <tr>
                                 <td class="col_codigo">DUL-0184</td>

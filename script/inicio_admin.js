@@ -1,33 +1,42 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo jale solo cuando toda la estructura HTML ya existe en memoria
+    //<span> de las tarjetas superiores de las lineas 49, 56, 63, 70 de inicio_admin.html  
     const spanVentasHoy = document.getElementById("ventas_hoy");
     const spanTicketsEmitidos = document.getElementById("tickets_emitidos");
     const spanProductosActivos = document.getElementById("productos_activos");
     const spanAlertasStock = document.getElementById("alertas_stock");
 
+    //<tbody> de las tablas (cuerpo_movimientos y cuerpo_inv_bajo) en lineas 97 y 130 del inicio_admin.html 
     const tbodyMovimientos = document.getElementById("cuerpo_movimientos");
     const tbodyInvBajo = document.getElementById("cuerpo_inv_bajo");
 
+    //cuantas filas mostrar al inicio y a partir de cuantas piezas se considera stock bajo
     const LIMITE_MOVIMIENTOS_INICIAL = 5;
     const UMBRAL_STOCK_BAJO = 10;
-
+    
+    //Guardan en memoria la lista completa que llega del servidor y controlan si el usuario expandio la tabla o solo ve los primeros 5 
     let todosLosMovimientos = [];
     let mostrandoTodosMovimientos = false;
 
+    //Intl.NumberFormat("es-MX") para convertir numeros como 8000 en formato 8,000.00
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
     });
 
+    //toma un texto (prefijo) y un numero,los une con un - asegurandose de que el numero siempre tenga al menos 4 digitos V-0004
     function formatearFolio(prefijo, numero) {
-        return `${prefijo}-${String(numero).padStart(4, "0")}`;
+        return `${prefijo}-${String(numero).padStart(4, "0")}`;//4 es la cantidad de digitos que debe tener si no lo tiene rellena con 0
     }
 
+    /*pone el color CSS, chip_ok verde para Venta,
+    chip_info azul para Compra, chip_bajo rojo para Devolución */
     function obtenerClaseChipTipo(tipo) {
         if (tipo === "Venta") return "chip_ok";
         if (tipo === "Compra") return "chip_info";
         return "chip_bajo";
     }
 
+    //construyen la URL a donde lleva la flecha › de cada fila ya sea compra, venta o devolucion
     function obtenerEnlaceMovimiento(mov, folioTexto) {
         if (mov.tipo === "Venta") {
             return `historial_ventas.html?folio=${encodeURIComponent(folioTexto)}`;
@@ -38,6 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return "devolucion_historial.html";
     }
 
+    //Sobrescribe el .textContent de los 4 <span> superiores con los totales reales
     function renderizarIndicadores(indicadores) {
         spanVentasHoy.textContent = formatoMoneda.format(Number(indicadores.ventasHoy || 0));
         spanTicketsEmitidos.textContent = Number(indicadores.ticketsEmitidos || 0);
@@ -45,10 +55,11 @@ document.addEventListener("DOMContentLoaded", () => {
         spanAlertasStock.textContent = Number(indicadores.alertasStock || 0);
     }
 
+    
     function renderizarInventarioBajo(listaBajo) {
-        tbodyInvBajo.innerHTML = "";
+        tbodyInvBajo.innerHTML = "";//Limpia el <tbody> 
 
-        if (!listaBajo || listaBajo.length === 0) {
+        if (!listaBajo || listaBajo.length === 0) { //Si el arreglo esta vacio, pinta una fila avisando que no hay stock bajo;
             tbodyInvBajo.innerHTML = `
                 <tr>
                     <td colspan="4" style="text-align: center; padding: 1.25rem;">
@@ -58,7 +69,7 @@ document.addEventListener("DOMContentLoaded", () => {
             `;
             return;
         }
-
+        //si hay productos, recorre el arreglo, crea un <tr> por cada uno y arma el enlace compra.html?codigo=... para ir directo a surtir ese producto
         listaBajo.forEach((prod) => {
             const tr = document.createElement("tr");
             const codigoUrl = encodeURIComponent(prod.codigo_consulta);
@@ -75,9 +86,12 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function renderizarMovimientos() {
-        tbodyMovimientos.innerHTML = "";
 
+    function renderizarMovimientos() {
+        tbodyMovimientos.innerHTML = "";//limpia la tabla
+
+        /*Valida si hay datos Si la base de datos devuelve un arreglo vacío, inserta una única fila centrada (colspan="6") 
+        con el mensaje y detiene la función con return */
         if (todosLosMovimientos.length === 0) {
             tbodyMovimientos.innerHTML = `
                 <tr>
@@ -89,22 +103,30 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
+        /*si no esta vacío el arreglo decide cuantos mostrar 
+        Usa un operador ternario (? :): si mostrandoTodosMovimientos es true, toma todo el arreglo; 
+        si es false, usa .slice(0, 5) para recortar solo los primeros 5*/
         const listaVisible = mostrandoTodosMovimientos
             ? todosLosMovimientos
             : todosLosMovimientos.slice(0, LIMITE_MOVIMIENTOS_INICIAL);
 
+        /*activa el scroll
+        Busca el contenedor padre .tabla_scroll con .closest() y, si está expandido, le aplica altura máxima (340px) 
+        y overflowY = "auto" para que aparezca una barra de desplazamiento vertical*/
         const contenedorScroll = tbodyMovimientos.closest(".tabla_scroll");
         if (contenedorScroll) {
             contenedorScroll.style.maxHeight = mostrandoTodosMovimientos ? "340px" : "";
             contenedorScroll.style.overflowY = mostrandoTodosMovimientos ? "auto" : "";
         }
 
+        /*Por cada movimiento (mov), crea una etiqueta <tr> en memoria (document.createElement("tr"))*/
         listaVisible.forEach((mov) => {
             const tr = document.createElement("tr");
-            const folioTexto = formatearFolio(mov.prefijo, mov.folio);
-            const claseChip = obtenerClaseChipTipo(mov.tipo);
-            const urlDestino = obtenerEnlaceMovimiento(mov, folioTexto);
+            const folioTexto = formatearFolio(mov.prefijo, mov.folio);//regresa el folio ej V-0004
+            const claseChip = obtenerClaseChipTipo(mov.tipo);//regresa  si es compra, venta o devolucion
+            const urlDestino = obtenerEnlaceMovimiento(mov, folioTexto);//Decide a que página HTML debe mandar el enlace › de esa fila
 
+            /*Rellena las 6 celdas <td> con innerHTML respetando las clases CSS exactas del HTML (col_folio, col_tipo, col_usuario, col_fecha, col_total, col_accion) y las pega dentro del <tbody> con appendChild(tr). */
             tr.innerHTML = `
                 <td class="col_folio">${folioTexto}</td>
                 <td class="col_tipo"><span class="chip ${claseChip}">${mov.tipo}</span></td>
@@ -118,6 +140,7 @@ document.addEventListener("DOMContentLoaded", () => {
             tbodyMovimientos.appendChild(tr);
         });
 
+        //Agrega el botón "Ver más / Mostrar menos"
         if (todosLosMovimientos.length > LIMITE_MOVIMIENTOS_INICIAL) {
             const trToggle = document.createElement("tr");
             const restantes = todosLosMovimientos.length - LIMITE_MOVIMIENTOS_INICIAL;
@@ -140,21 +163,29 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    //Función asíncrona permite usar "await" para esperar la respuesta del servidor sin congelar la pagina
     async function inicializarInicio() {
         try {
-            const respuesta = await fetch(`/api/inicio?umbral=${UMBRAL_STOCK_BAJO}`);
+            //Envía una petición HTTP GET al servidor pasando el umbral (10) como parámetro en la URL
+            const respuesta = await fetch(`/api/inicio?umbral=${UMBRAL_STOCK_BAJO}`); /*peticion HTTP para el server */
+            // Convierte el cuerpo de la respuesta (que viene en texto JSON) a un objeto usable en JavaScript
             const datos = await respuesta.json();
 
             if (!respuesta.ok || !datos.ok) {
                 throw new Error(datos.mensaje || "Error al consultar el servidor.");
             }
 
+            //Dibuja los 4 números de las tarjetas superiores (ventas hoy, tickets, productos activos, alertas)
             renderizarIndicadores(datos.indicadores);
+            //Guarda el arreglo de movimientos en la variable global (si viene vacío, usa [] para evitar errores)
             todosLosMovimientos = datos.movimientos || [];
+            //Dibuja las filas de la tabla "Movimientos recientes" usando todosLosMovimientos
             renderizarMovimientos();
+            //Dibuja las filas de la tabla "Inventario bajo" (si viene vacío, pasa [])
             renderizarInventarioBajo(datos.inventarioBajo || []);
         } catch (error) {
             console.error("Error al inicializar inicio_admin:", error);
+            // Pinta una fila de error en rojo dentro de la tabla de movimientos
             tbodyMovimientos.innerHTML = `
                 <tr>
                     <td colspan="6" style="text-align: center; padding: 1.25rem; color: #b42318;">
@@ -162,6 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     </td>
                 </tr>
             `;
+            // Pinta una fila de error en rojo dentro de la tabla de inventario bajo
             tbodyInvBajo.innerHTML = `
                 <tr>
                     <td colspan="4" style="text-align: center; padding: 1.25rem; color: #b42318;">
@@ -173,5 +205,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     inicializarInicio();
+    /* si el administrador estaba viendo la pestaña de Productos o Venta, registra algo nuevo y luego regresa a la pestaña de Inicio,
+    En ese instante vuelve a llamar a inicializarInicio automaticamente para actualizar los totales y las tablas sin tener que presionar F5 */
     window.addEventListener("focus", inicializarInicio);
 });
