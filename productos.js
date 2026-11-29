@@ -18,7 +18,16 @@ function detectarTipoImagen(buffer) {
 function error(mensaje, campo) {
   return { ok: false, mensaje, campo: campo || null };
 }
+const CODIGO_SOLO_NUMEROS = /^\d+$/;
 
+function validarCodigo(codigo) {
+  if (!codigo) return error('Ingresa el código de barras / QR.', 'codigo');
+  if (codigo.length > 50) return error('El código no puede tener más de 50 caracteres.', 'codigo');
+  if (!CODIGO_SOLO_NUMEROS.test(codigo)) {
+    return error('El código de barras solo puede contener números.', 'codigo');
+  }
+  return null;
+}
 // Para comparar nombres sin importar mayusculas, acentos ni espacios de mas:
 // "CAFÉ  americano" y "cafe Americano" cuentan como el mismo nombre. La ñ se conserva (piña no es pina).
 // Se hace aqui y no en SQL porque LOWER() de SQLite solo entiende mayusculas sin acento.
@@ -51,13 +60,13 @@ function crearProducto(datos, archivo) {
   const precio = Number(String(datos.precio || '').trim());
 
   // Validaciones
-  if (!codigo) return error('Ingresa el código de barras / QR.', 'codigo');
-  if (codigo.length > 50) return error('El código no puede tener más de 50 caracteres.', 'codigo');
+  const errorCodigo = validarCodigo(codigo);
+  if (errorCodigo) return errorCodigo;
   if (!nombre) return error('Ingresa el nombre del producto.', 'nombre');
   if (!Number.isFinite(precio) || precio <= 0) {
     return error('El precio debe ser un número mayor a 0.', 'precio');
   }
-  if (!ESTADOS_VALIDOS.includes(estado)) return error('Selecciona un estado válido.', 'estado');
+  if (!ESTADOS_VALIDOS.includes(estado)) return error('Selecciona un estado válido', 'estado');
   if (!archivo) return error('Selecciona una imagen del producto.', 'imagen');
 
   const tipoImagen = detectarTipoImagen(archivo.buffer);
@@ -225,8 +234,8 @@ function actualizarProducto(id, datos, archivo) {
   const estado = String(datos.estado || '').trim().toLowerCase();
   const precio = Number(String(datos.precio || '').trim());
 
-  if (!codigo) return error('Ingresa el código de barras / QR.', 'codigo');
-  if (codigo.length > 50) return error('El código no puede tener más de 50 caracteres.', 'codigo');
+  const errorCodigo = validarCodigo(codigo);
+  if (errorCodigo) return errorCodigo;
   if (!nombre) return error('Ingresa el nombre del producto.', 'nombre');
   if (!Number.isFinite(precio) || precio <= 0) {
     return error('El precio debe ser un número mayor a 0.', 'precio');

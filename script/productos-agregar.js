@@ -63,7 +63,42 @@ function mostrarError(resultado) {
 // Al corregir el codigo o el nombre, su mensaje de error desaparece
 campoCodigo.addEventListener('input', () => msjCodigo.classList.add('oculto'));
 campoNombre.addEventListener('input', () => msjNombre.classList.add('oculto'));
+// Evita escribir letras o símbolos en el código de barras (deja teclas de control como Backspace, Tab, flechas)
+campoCodigo.addEventListener('keydown', (evento) => {
+  const teclasPermitidas = [
+    'Backspace',
+    'Delete',
+    'Tab',
+    'Escape',
+    'Enter',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown',
+    'Home',
+    'End'
+  ];
 
+  if (evento.ctrlKey || evento.metaKey || evento.altKey) return;
+  if (teclasPermitidas.includes(evento.key)) return;
+
+  if (!/^\d$/.test(evento.key)) {
+    evento.preventDefault();
+    msjCodigo.textContent = 'El código de barras solo acepta números.';
+    msjCodigo.classList.remove('oculto');
+  }
+});
+
+// Si pegan texto con letras, elimina todo lo que no sea dígito
+campoCodigo.addEventListener('input', () => {
+  const limpio = campoCodigo.value.replace(/\D+/g, '');
+  if (campoCodigo.value !== limpio) {
+    campoCodigo.value = limpio;
+  }
+  if (/^\d+$/.test(campoCodigo.value)) {
+    msjCodigo.classList.add('oculto');
+  }
+});
 function mostrarImagenUrl(url, altTexto) {
   vistaPrevia.innerHTML = '';
   const img = document.createElement('img');
