@@ -2174,3 +2174,26 @@ body.pagina-login {
   .botones_filtro button {
     flex: 1;
   }
+
+/* Ajusta solo los reportes que muestran dos fechas */
+.filtros_fechas .form_reporte {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+
+.resumen_compras {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 600px) {
+  .filtros_fechas .form_reporte {
+    grid-template-columns: 1fr;
+  }
+
+  .filtros_fechas .form_reporte .boton_prin {
+    width: 100%;
+  }
+
+  .resumen_compras {
+    grid-template-columns: 1fr;
+  }
+}
