@@ -19,6 +19,29 @@ function error(mensaje, campo) {
   return { ok: false, mensaje, campo: campo || null };
 }
 
+// Para comparar nombres sin importar mayusculas, acentos ni espacios de mas:
+// "CAFÉ  americano" y "cafe Americano" cuentan como el mismo nombre. La ñ se conserva (piña no es pina).
+// Se hace aqui y no en SQL porque LOWER() de SQLite solo entiende mayusculas sin acento.
+function normalizarNombre(texto) {
+  return String(texto)
+    .toLowerCase()
+    .replace(/ñ/g, '\u0001') // se protege la ñ para que no pierda su tilde al quitar los acentos
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0001/g, 'ñ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Devuelve otro producto que ya tenga ese nombre (sin contar el de id = idExcluido), o undefined
+function buscarNombreRepetido(nombre, idExcluido) {
+  const buscado = normalizarNombre(nombre);
+  return db
+    .prepare('SELECT id, nombre FROM PRODUCTOS')
+    .all()
+    .find((p) => p.id !== idExcluido && normalizarNombre(p.nombre) === buscado);
+}
+
 //Valida y guarda un producto nuevo (con su imagen) en SQLite.
 function crearProducto(datos, archivo) {
   const codigo = String(datos.codigo || '').trim();
@@ -44,8 +67,7 @@ function crearProducto(datos, archivo) {
   const existente = db.prepare('SELECT id FROM PRODUCTOS WHERE codigo_consulta = ?').get(codigo);
   if (existente) return error('Ya existe un producto con ese código', 'codigo');
 
- const existenteNombre = db.prepare('SELECT id FROM PRODUCTOS WHERE LOWER(nombre) = LOWER(?)').get(nombre);
-  if (existenteNombre) return error('Ya existe un producto con ese nombre.', 'nombre');
+  if (buscarNombreRepetido(nombre)) return error('Ya existe un producto con ese nombre.', 'nombre');
   //El producto nace con existencia 0
   try {
     const resultado = db
@@ -194,7 +216,7 @@ function actualizarProducto(id, datos, archivo) {
     return error('Producto no válido.');
   }
 
-  const actual = db.prepare('SELECT id FROM PRODUCTOS WHERE id = ?').get(numeroId);
+  const actual = db.prepare('SELECT id, nombre FROM PRODUCTOS WHERE id = ?').get(numeroId);
   if (!actual) return error('El producto no existe.');
 
   const codigo = String(datos.codigo || '').trim();
@@ -215,10 +237,11 @@ function actualizarProducto(id, datos, archivo) {
     .prepare('SELECT id FROM PRODUCTOS WHERE codigo_consulta = ? AND id != ?')
     .get(codigo, numeroId);
   if (repetido) return error('Ya existe otro producto con ese código', 'codigo');
-  const nombreRepetido = db
-    .prepare('SELECT id FROM PRODUCTOS WHERE LOWER(nombre) = LOWER(?) AND id != ?')
-    .get(nombre, numeroId);
-  if (nombreRepetido) return error('Ya existe otro producto con ese nombre', 'nombre');
+  // Solo se revisa si el nombre cambio: asi un producto que ya tuviera un nombre repetido
+  // (de antes de esta validacion) todavia se puede editar sin tocar su nombre.
+  if (normalizarNombre(nombre) !== normalizarNombre(actual.nombre) && buscarNombreRepetido(nombre, numeroId)) {
+    return error('Ya existe otro producto con ese nombre', 'nombre');
+  }
   let tipoImagen = null;
   if (archivo) {
     tipoImagen = detectarTipoImagen(archivo.buffer);
