@@ -1,30 +1,17 @@
 document.addEventListener("DOMContentLoaded", () => {
-    const tarjetas = document.querySelectorAll(".usuarios-tarjeta");
-    const tarjetaFormulario = tarjetas[0];
-    const tablaUsuarios = document.querySelector(".usuarios-tabla");
+    const formUsuario = document.querySelector(".usuarios-formulario");
     const chipConteo = document.querySelector(".chip-conteo");
-    const tbodyUsuarios = tablaUsuarios.querySelector("tbody");
-
-    // Ocultar formulario de agregar/editar usuario
-    if (tarjetaFormulario) {
-        tarjetaFormulario.style.display = "none";
-    }
-
-    // Ocultar encabezado de la columna "Acciones"
-    const thAcciones = tablaUsuarios.querySelector("th.col-acciones");
-    if (thAcciones) {
-        thAcciones.style.display = "none";
-    }
+    const tbodyUsuarios = document.querySelector(".usuarios-tabla tbody");
 
     function renderizarTablaUsuarios(usuarios) {
         tbodyUsuarios.innerHTML = "";
         const total = usuarios.length;
-        chipConteo.textContent = total === 1 ? "1 usuario" : `${total} usuarios`;
+        chipConteo.textContent = `${total} usuarios`;
 
         if (total === 0) {
             tbodyUsuarios.innerHTML = `
                 <tr>
-                    <td colspan="3" style="text-align: center; padding: 1.25rem;">
+                    <td colspan="4" style="text-align: center; padding: 1.25rem;">
                         No hay usuarios registrados.
                     </td>
                 </tr>
@@ -36,8 +23,16 @@ document.addEventListener("DOMContentLoaded", () => {
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${u.id}</td>
-                <td>${u.usuario} ${u.rol === "admin" ? '<span class="chip chip_ok">Admin</span>' : ""}</td>
+                <td>${u.usuario}</td>
                 <td>••••••••</td>
+                <td class="col-acciones">
+                  <div class="usuarios-acciones">
+                    <button type="button" class="btn-tabla-editar" title="Editar">
+                        <img src="imagenes/lapiz.png" alt="Editar" class="icono_btn">
+                    </button>
+                    <button type="button" class="btn-tabla-eliminar">Eliminar</button>
+                  </div>
+                </td>
             `;
             tbodyUsuarios.appendChild(tr);
         });
@@ -57,12 +52,18 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error("Error al consultar usuarios:", error);
             tbodyUsuarios.innerHTML = `
                 <tr>
-                    <td colspan="3" style="text-align: center; padding: 1.25rem; color: #b42318;">
+                    <td colspan="4" style="text-align: center; padding: 1.25rem; color: #b42318;">
                         No se pudieron cargar los usuarios desde la base de datos.
                     </td>
                 </tr>
             `;
         }
+    }
+
+    if (formUsuario) {
+        formUsuario.addEventListener("submit", (e) => {
+            e.preventDefault();
+        });
     }
 
     cargarUsuarios();
