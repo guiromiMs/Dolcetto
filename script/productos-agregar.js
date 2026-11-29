@@ -11,6 +11,16 @@ const campoPrecio = document.getElementById('precio_producto');
 const campoEstado = document.getElementById('sel_estado');
 const campoDesc = document.getElementById('desc_producto');
 
+// Mensaje de error debajo del nombre, igual que el del codigo (#msj_codigo).
+// Si producto_form.html trae un <p id="msj_nombre"> se usa ese; si no, se crea aqui.
+let msjNombre = document.getElementById('msj_nombre');
+if (!msjNombre) {
+  msjNombre = document.createElement('p');
+  msjNombre.className = 'msj_error oculto';
+  msjNombre.id = 'msj_nombre';
+  campoNombre.after(msjNombre);
+}
+
 const params = new URLSearchParams(window.location.search);
 const idEdicion = params.get('id');
 const esEdicion = Boolean(idEdicion);
@@ -31,6 +41,8 @@ function limpiarMensajes() {
   mensajeGeneral.remove();
   msjCodigo.textContent = '';
   msjCodigo.classList.add('oculto');
+  msjNombre.textContent = '';
+  msjNombre.classList.add('oculto');
 }
 
 function mostrarError(resultado) {
@@ -39,10 +51,54 @@ function mostrarError(resultado) {
     msjCodigo.classList.remove('oculto');
     return;
   }
+  if (resultado.campo === 'nombre') {
+    msjNombre.textContent = resultado.mensaje;
+    msjNombre.classList.remove('oculto');
+    return;
+  }
   mensajeGeneral.textContent = resultado.mensaje;
   formulario.insertBefore(mensajeGeneral, formulario.querySelector('.acciones_form'));
 }
 
+// Al corregir el codigo o el nombre, su mensaje de error desaparece
+campoCodigo.addEventListener('input', () => msjCodigo.classList.add('oculto'));
+campoNombre.addEventListener('input', () => msjNombre.classList.add('oculto'));
+// Evita escribir letras o símbolos en el código de barras (deja teclas de control como Backspace, Tab, flechas)
+campoCodigo.addEventListener('keydown', (evento) => {
+  const teclasPermitidas = [
+    'Backspace',
+    'Delete',
+    'Tab',
+    'Escape',
+    'Enter',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown',
+    'Home',
+    'End'
+  ];
+
+  if (evento.ctrlKey || evento.metaKey || evento.altKey) return;
+  if (teclasPermitidas.includes(evento.key)) return;
+
+  if (!/^\d$/.test(evento.key)) {
+    evento.preventDefault();
+    msjCodigo.textContent = 'El código de barras solo acepta números.';
+    msjCodigo.classList.remove('oculto');
+  }
+});
+
+// Si pegan texto con letras, elimina todo lo que no sea dígito
+campoCodigo.addEventListener('input', () => {
+  const limpio = campoCodigo.value.replace(/\D+/g, '');
+  if (campoCodigo.value !== limpio) {
+    campoCodigo.value = limpio;
+  }
+  if (/^\d+$/.test(campoCodigo.value)) {
+    msjCodigo.classList.add('oculto');
+  }
+});
 function mostrarImagenUrl(url, altTexto) {
   vistaPrevia.innerHTML = '';
   const img = document.createElement('img');
