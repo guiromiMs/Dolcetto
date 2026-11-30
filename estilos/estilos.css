@@ -1735,6 +1735,9 @@ body.pagina-login {
 }
 
 .btn-seleccionar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--rojo);
   color: white;
   border: none;

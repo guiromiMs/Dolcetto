@@ -29,70 +29,70 @@
         </div>
     </header>
 
-    <main class="contenedor">
-        <section class="intro" aria-labelledby="titulo_devolucion">
-            <h1 class="titulo_pagina" id="titulo_devolucion">Devolución</h1>
-        </section>
+    <main class="dol_contenedor">
+        <h1 class="titulo_pagina" id="titulo_compra">Devolución</h1>
 
         <nav class="pestanas" aria-label="Opciones de devolución">
             <a class="pestana pestana_activa" href="devolucion.html" aria-current="page">Nueva devolución</a>
             <a class="pestana pestana_secunda" href="devolucion_historial.html">Historial de devoluciones</a>
         </nav>
 
-        <nav class="pasos" aria-label="Pasos de devolucion">
-            <span class="paso paso_activo"><b>1</b> Buscar venta</span>
-            <span class="paso_flecha" aria-hidden="true">›</span>
-            <span class="paso paso_inactivo"><b>2</b> Detalle y confirmación</span>
-        </nav>
+        <div class="dol_pasos">
+            <span class="dol_paso activo">1 · Buscar venta</span>
+            <span class="flecha-paso">→</span>
+            <span class="dol_paso">2 · Detalle y confirmación</span>
+        </div>
 
-        <section class="tarjeta bloque_busqueda" aria-labelledby="titulo_buscar">
-            <h2 class="titulo_bloque" id="titulo_buscar">Buscar venta</h2>
-            <form class="form_busqueda">
-                <div class="campo">
-                    <label for="folio_venta">Folio de venta</label>
-                    <input class="campo_texto" type="search" id="folio_venta" name="folio_venta" placeholder="Ej. V-000124">
+        <section class="tarjeta-seccion">
+            <h2>Buscar venta</h2>
+            <form class="form-buscar">
+                <div class="dol_campo">
+                    <label for="folio-venta">Folio de venta</label>
+                    <input type="text" id="folio-venta" class="input-form" placeholder="Folio">
                 </div>
-                <div class="campo">
-                    <label for="fecha_venta">Fecha de venta</label>
-                    <input class="campo_texto" type="date" id="fecha_venta" name="fecha_venta">
+                <div class="dol_campo">
+                    <label for="fecha-venta">Fecha de venta</label>
+                    <input type="date" id="fecha-venta" class="input-form">
                 </div>
-                <button class="boton_prin" type="submit">Buscar venta</button>
+                <button type="submit" class="btn-primario">
+                    <img src="imagenes/lupa.png" alt="" class="icono_btn">
+                    Buscar venta
+                </button>
+                <button type="button" id="btn-limpiar-busqueda-dev" class="boton_sec">Limpiar</button>
             </form>
-            <p class="nota">Busca la venta original antes de registrar una devolución.</p>
+            <p class="dol_ayuda">Busca la venta original antes de registrar una devolución.</p>
         </section>
 
-        <section class="tarjeta bloque_tabla" aria-labelledby="titulo_encontradas">
-            <div class="bloque_titulo">
-                <h2 class="titulo_bloque" id="titulo_encontradas">Ventas encontradas</h2>
-            </div>
-            <div class="tabla_scroll">
-                <table class="tabla">
+        <section class="tarjeta-seccion">
+            <h2>Ventas encontradas</h2>
+            <div class="tabla-caja">
+                <table>
                     <thead>
                         <tr>
-                            <th class="col_folio" scope="col">Folio</th>
-                            <th class="col_fecha" scope="col">Fecha / hora</th>
-                            <th class="col_cajero" scope="col">Cajero</th>
-                            <th class="col_total al_derecha" scope="col">Total</th>
-                            <th class="col_accion" scope="col">Acción</th>
+                            <th>Folio</th>
+                            <th>Fecha / hora</th>
+                            <th>Cajero</th>
+                            <th>Total</th>
+                            <th>Acción</th>
                         </tr>
                     </thead>
                     <tbody id="cuerpo_encontradas">
                         <!-- FILA DE EJEMPLO: JavaScript la repetirá por cada registro -->
                         <tr>
-                            <td class="col_folio">V-000124</td>
-                            <td class="col_fecha">2026-11-19 14:35</td>
-                            <td class="col_cajero">carlos</td>
-                            <td class="col_total al_derecha">$110.00</td>
-                            <td class="col_accion"><a class="boton_prin boton_selec" href="devolucion_detalle.html">Seleccionar</a></td>
+                            <td>folio 12344</td>
+                            <td>2026-11-19 3:35</td>
+                            <td>carlos</td>
+                            <td>$110.00</td>
+                            <td><a class="btn-seleccionar" href="devolucion_detalle.html">Seleccionar</a></td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <nav class="paginacion" id="paginacion" aria-label="Paginacion de ventas encontradas">
-                <a class="pag_boton" href="#" aria-label="Pagina anterior">‹</a>
-                <span class="pag_actual" aria-current="page">1</span>
-                <a class="pag_boton" href="#" aria-label="Pagina siguiente">›</a>
-            </nav>
+            <div class="dol_paginacion">
+                <button type="button" class="btn-pag">‹</button>
+                <button type="button" class="btn-pag activa">1</button>
+                <button type="button" class="btn-pag">›</button>
+            </div>
         </section>
     </main>
 </body>
