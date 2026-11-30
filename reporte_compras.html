@@ -27,7 +27,7 @@
             <img class="logo" src="imagenes/logo-dolcetto-md.svg" alt="Dolcetto">
             <p class="nombre_negocio">Dolcetto Dulcería</p>
             <h2>Reporte de compras por rango</h2>
-            <p>Filtros: 2026-11-19 a 2026-11-19 · Proveedor: todos</p>
+            <p>Filtros: 2026-11-19 a 2026-11-19</p>
             <p>Generado: 2026-11-19 15:30</p>
         </section>
         <section class="intro cabecera_pagina" aria-labelledby="titulo_reportes">
@@ -43,13 +43,12 @@
         <nav class="pestanas pestanas_reportes" aria-label="Tipos de reporte">
             <a class="pestana pestana_secunda" href="reporte_inventario.html">Inventario actual</a>
             <a class="pestana pestana_secunda" href="reporte_ventas.html">Ventas por rango</a>
-            <a class="pestana pestana_secunda" href="reporte_detalle.html">Detalle de ventas</a>
             <a class="pestana pestana_activa" href="reporte_compras.html" aria-current="page">Compras por rango</a>
             <a class="pestana pestana_secunda" href="reporte_devoluciones.html">Devoluciones por rango</a>
             <a class="pestana pestana_secunda" href="reporte_cierre.html">Cierre de caja</a>
             <a class="pestana pestana_secunda" href="reporte_mov.html">Movimientos por usuario</a>
         </nav>
-        <section class="tarjeta filtros" aria-label="Filtros de compras">
+        <section class="tarjeta filtros filtros_fechas" aria-label="Filtros de compras">
             <form class="form_reporte">
                 <div class="campo">
                     <label for="fecha_inicial">Fecha inicial</label>
@@ -59,18 +58,10 @@
                     <label for="fecha_final">Fecha final</label>
                     <input class="campo_texto" type="date" id="fecha_final" name="fecha_final" value="2026-11-19">
                 </div>
-                <div class="campo">
-                    <label for="sel_proveedor">Proveedor (opcional)</label>
-                    <select class="campo_texto" id="sel_proveedor" name="sel_proveedor">
-                        <option value="">Todos los proveedores</option>
-                        <option value="dulces_valle">Dulces del Valle</option>
-                        <option value="casa_cacao">La Casa del Cacao</option>
-                    </select>
-                </div>
                 <button class="boton_prin" type="submit">Aplicar</button>
             </form>
         </section>
-        <section class="resumen resumen_reportes" aria-label="Resumen de compras">
+        <section class="resumen resumen_reportes resumen_compras" aria-label="Resumen de compras">
             <article class="tarjeta resumen_dato">
                 <h2>Total de compras</h2>
                 <p class="dato_grande">$<span id="total_compras">1,740.00</span></p>
@@ -80,11 +71,6 @@
                 <h2>Compras registradas</h2>
                 <p class="dato_grande"><span id="compras_reg">3</span></p>
                 <p class="nota">Documentos de compra</p>
-            </article>
-            <article class="tarjeta resumen_dato">
-                <h2>Proveedores</h2>
-                <p class="dato_grande"><span id="num_proveedores">2</span></p>
-                <p class="nota">Con compras en el periodo</p>
             </article>
         </section>
         <section class="tarjeta bloque_tabla" aria-labelledby="titulo_compras">

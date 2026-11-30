@@ -27,7 +27,7 @@
             <img class="logo" src="imagenes/logo-dolcetto-md.svg" alt="Dolcetto">
             <p class="nombre_negocio">Dolcetto Dulcería</p>
             <h2>Reporte de devoluciones por rango</h2>
-            <p>Filtros: 2026-11-19 a 2026-11-19 · Cajero: todos</p>
+            <p>Filtros: 2026-11-19 a 2026-11-19</p>
             <p>Generado: 2026-11-19 15:30</p>
         </section>
         <section class="intro cabecera_pagina" aria-labelledby="titulo_reportes">
@@ -43,13 +43,12 @@
         <nav class="pestanas pestanas_reportes" aria-label="Tipos de reporte">
             <a class="pestana pestana_secunda" href="reporte_inventario.html">Inventario actual</a>
             <a class="pestana pestana_secunda" href="reporte_ventas.html">Ventas por rango</a>
-            <a class="pestana pestana_secunda" href="reporte_detalle.html">Detalle de ventas</a>
             <a class="pestana pestana_secunda" href="reporte_compras.html">Compras por rango</a>
             <a class="pestana pestana_activa" href="reporte_devoluciones.html" aria-current="page">Devoluciones por rango</a>
             <a class="pestana pestana_secunda" href="reporte_cierre.html">Cierre de caja</a>
             <a class="pestana pestana_secunda" href="reporte_mov.html">Movimientos por usuario</a>
         </nav>
-        <section class="tarjeta filtros" aria-label="Filtros de devoluciones">
+        <section class="tarjeta filtros filtros_fechas" aria-label="Filtros de devoluciones">
             <form class="form_reporte">
                 <div class="campo">
                     <label for="fecha_inicial">Fecha inicial</label>
@@ -58,15 +57,6 @@
                 <div class="campo">
                     <label for="fecha_final">Fecha final</label>
                     <input class="campo_texto" type="date" id="fecha_final" name="fecha_final" value="2026-11-19">
-                </div>
-                <div class="campo">
-                    <label for="sel_cajero">Cajero (opcional)</label>
-                    <select class="campo_texto" id="sel_cajero" name="sel_cajero">
-                        <option value="">Todos los cajeros</option>
-                        <option value="admin">admin · Ana Martínez</option>
-                        <option value="clopez">clopez · Carlos López</option>
-                        <option value="mgarcia">mgarcia · María García</option>
-                    </select>
                 </div>
                 <button class="boton_prin" type="submit">Aplicar</button>
             </form>
