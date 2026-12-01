@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const db = require('./db/conexion');
 
 
-//Valida si el usuario existe, está activo y su contraseña coincide
+//valida si el usuario existe, esta activo y su contraseña coincide
 function validarInicioSesion(usuarioInput, passwordInput) {
   const usuarioLimpio = String(usuarioInput || '').trim();
   const passwordLimpio = String(passwordInput || '');

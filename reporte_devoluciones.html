@@ -7,6 +7,7 @@
     <title>Devoluciones por rango | Dolcetto</title>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="estilos/estilos.css">
+    <script src="script/reporte-devoluciones.js" defer></script>
 </head>
 <body>
     <header class="encabezado">
@@ -17,8 +18,8 @@
             <a class="menu_opcion" href="devolucion.html">Devolución</a>
             <a class="menu_opcion" href="compra.html">Compra</a>
             <a class="menu_opcion" href="productos.html">Productos</a>
-            <a class="menu_opcion menu_activa" href="reportes.html" aria-current="page">Reportes</a>
-            <a class="menu_opcion" href="#">Usuarios</a>
+            <a class="menu_opcion menu_activa" href="reporte_ventas.html" aria-current="page">Reportes</a>
+            <a class="menu_opcion" href="usuario.html">Usuarios</a>
         </nav>
         <div class="cuenta"><span class="chip_usuario">admin · Administrador</span><a class="boton_sec" href="#">Cerrar sesión</a></div>
     </header>
@@ -41,8 +42,8 @@
             </div>
         </section>
         <nav class="pestanas pestanas_reportes" aria-label="Tipos de reporte">
-            <a class="pestana pestana_secunda" href="reporte_inventario.html">Inventario actual</a>
             <a class="pestana pestana_secunda" href="reporte_ventas.html">Ventas por rango</a>
+            <a class="pestana pestana_secunda" href="reporte_inventario.html">Inventario actual</a>
             <a class="pestana pestana_secunda" href="reporte_compras.html">Compras por rango</a>
             <a class="pestana pestana_activa" href="reporte_devoluciones.html" aria-current="page">Devoluciones por rango</a>
             <a class="pestana pestana_secunda" href="reporte_cierre.html">Cierre de caja</a>
@@ -58,6 +59,7 @@
                     <label for="fecha_final">Fecha final</label>
                     <input class="campo_texto" type="date" id="fecha_final" name="fecha_final" value="2026-11-19">
                 </div>
+                <button type="button" id="btn_limpiar" class="boton_sec">Limpiar</button>
                 <button class="boton_prin" type="submit">Aplicar</button>
             </form>
         </section>

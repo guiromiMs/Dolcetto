@@ -8,23 +8,18 @@ const selExistencia = document.getElementById('sel_existencia');
 const chkBuscar = document.getElementById('chk_buscar');
 const chkEstado = document.getElementById('chk_estado');
 const chkExistencia = document.getElementById('chk_existencia');
-
 let paginaActual = 1;
 
-// Crea un elemento con clase y texto. Se usa textContent (no innerHTML) a propósito:
-// así un nombre de producto con símbolos como < o > nunca se interpreta como HTML.
 function crear(etiqueta, clase, texto) {
   const elemento = document.createElement(etiqueta);
   if (clase) elemento.className = clase;
   if (texto !== undefined) elemento.textContent = texto;
   return elemento;
 }
-
 function formatoPrecio(valor) {
   return '$' + Number(valor).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Una fila de la tabla (mismo orden de columnas que el HTML)
 function filaProducto(p) {
   const fila = document.createElement('tr');
 
@@ -43,7 +38,7 @@ function filaProducto(p) {
   }
   celdaImagen.appendChild(miniatura);
 
-  // Existencia: el servidor indica si es baja; aquí solo se muestra
+  // Existencia: el servidor indica si es baja
   const celdaExistencia = crear('td', 'col_existencia');
   if (p.existencia_baja) {
     celdaExistencia.appendChild(crear('span', 'chip chip_bajo', String(p.cantidad)));
@@ -73,7 +68,6 @@ function filaProducto(p) {
   return fila;
 }
 
-// Una sola fila con un mensaje (sin resultados o error)
 function mostrarMensajeTabla(texto) {
   cuerpo.innerHTML = '';
   const fila = document.createElement('tr');
@@ -133,7 +127,7 @@ async function cargarProductos() {
     paginaActual = datos.pagina; // el servidor corrige la página si quedó fuera de rango
 
     if (datos.productos.length === 0) {
-      mostrarMensajeTabla('No se encontraron productos.');
+      mostrarMensajeTabla('No se encontraron productos');
       rango.textContent = 'Mostrando 0 de 0';
     } else {
       cuerpo.innerHTML = '';
@@ -144,7 +138,7 @@ async function cargarProductos() {
     }
     dibujarPaginacion(datos.pagina, datos.totalPaginas);
   } catch (e) {
-    mostrarMensajeTabla('No se pudieron cargar los productos.');
+    mostrarMensajeTabla('No se pudieron cargar los productos');
   }
 }
 
@@ -165,14 +159,12 @@ if (selExistencia && chkExistencia) {
   });
 }
 
-// Botón "Aplicar": vuelve a la página 1 con los filtros activos
 formFiltros.addEventListener('submit', (evento) => {
   evento.preventDefault();
   paginaActual = 1;
   cargarProductos();
 });
 
-// Botón "Limpiar filtros": restablece campos y recarga todos los productos
 formFiltros.addEventListener('reset', () => {
   setTimeout(() => {
     paginaActual = 1;

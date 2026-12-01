@@ -1,6 +1,6 @@
 const formulario = document.querySelector('form');
 const botonEntrar = formulario.querySelector('button[type="submit"]');
-// Espacio para el mensaje de error
+
 const mensaje = document.createElement('p');
 mensaje.className = 'msj_error';
 mensaje.setAttribute('role', 'alert');

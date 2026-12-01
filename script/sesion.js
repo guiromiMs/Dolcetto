@@ -1,8 +1,7 @@
-// carga todas las pantallas (elindex NO, eso lo hace el server)
 (function () {
   const LOGIN = 'index.html';
   const PAGINAS_OPERADOR = ['venta_operador.html', 'devolucion_operador.html'];
-  // Lee al usuario que guardo inicio.js al iniciar sesión
+  // Lee al usuario que guardo inicio al iniciar sesión
   function obtenerUsuario() {
     try {
       return JSON.parse(sessionStorage.getItem('usuario'));
@@ -37,7 +36,6 @@
       window.location.replace(LOGIN);
     });
   }
-
   // si se cierra sesion no puedes dar regresar y entrar al sistema, obviamente es inseguro eso
   window.addEventListener('pageshow', function (evento) {
     if (evento.persisted && !obtenerUsuario()) {

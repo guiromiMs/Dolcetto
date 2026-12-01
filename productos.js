@@ -2,8 +2,7 @@ const db = require('./db/conexion');
 const ESTADOS_VALIDOS = ['activo', 'inactivo'];
 const POR_PAGINA = 10;
 const UMBRAL_EXISTENCIA_BAJA = 10;
-
-// Revisa los primeros bytes del archivo para saber si es JPG o PNG (no se confía en la extensión)
+// Revisa los primeros bytes del archivo para saber si es JPG o PNG
 function detectarTipoImagen(buffer) {
   if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
     return 'image/jpeg';
@@ -21,16 +20,14 @@ function error(mensaje, campo) {
 const CODIGO_SOLO_NUMEROS = /^\d+$/;
 
 function validarCodigo(codigo) {
-  if (!codigo) return error('Ingresa el código de barras / QR.', 'codigo');
+  if (!codigo) return error('Ingresa el código de barras / QR', 'codigo');
   if (codigo.length > 50) return error('El código no puede tener más de 50 caracteres.', 'codigo');
   if (!CODIGO_SOLO_NUMEROS.test(codigo)) {
-    return error('El código de barras solo puede contener números.', 'codigo');
+    return error('El código de barras solo puede contener números', 'codigo');
   }
   return null;
 }
-// Para comparar nombres sin importar mayusculas, acentos ni espacios de mas:
-// "CAFÉ  americano" y "cafe Americano" cuentan como el mismo nombre. La ñ se conserva (piña no es pina).
-// Se hace aqui y no en SQL porque LOWER() de SQLite solo entiende mayusculas sin acento.
+// Para comparar nombres sin importar mayusculas, acentos ni espacios de mas, tambien la ñ 
 function normalizarNombre(texto) {
   return String(texto)
     .toLowerCase()
@@ -42,7 +39,6 @@ function normalizarNombre(texto) {
     .trim();
 }
 
-// Devuelve otro producto que ya tenga ese nombre (sin contar el de id = idExcluido), o undefined
 function buscarNombreRepetido(nombre, idExcluido) {
   const buscado = normalizarNombre(nombre);
   return db
@@ -51,7 +47,6 @@ function buscarNombreRepetido(nombre, idExcluido) {
     .find((p) => p.id !== idExcluido && normalizarNombre(p.nombre) === buscado);
 }
 
-//Valida y guarda un producto nuevo (con su imagen) en SQLite.
 function crearProducto(datos, archivo) {
   const codigo = String(datos.codigo || '').trim();
   const nombre = String(datos.nombre || '').trim();
@@ -59,7 +54,7 @@ function crearProducto(datos, archivo) {
   const estado = String(datos.estado || '').trim().toLowerCase();
   const precio = Number(String(datos.precio || '').trim());
 
-  // Validaciones
+  // validaciones
   const errorCodigo = validarCodigo(codigo);
   if (errorCodigo) return errorCodigo;
   if (!nombre) return error('Ingresa el nombre del producto.', 'nombre');
@@ -72,12 +67,11 @@ function crearProducto(datos, archivo) {
   const tipoImagen = detectarTipoImagen(archivo.buffer);
   if (!tipoImagen) return error('La imagen debe ser JPG o PNG.', 'imagen');
 
-  // El código de barras o nombre no puede repetirse
   const existente = db.prepare('SELECT id FROM PRODUCTOS WHERE codigo_consulta = ?').get(codigo);
   if (existente) return error('Ya existe un producto con ese código', 'codigo');
 
   if (buscarNombreRepetido(nombre)) return error('Ya existe un producto con ese nombre.', 'nombre');
-  //El producto nace con existencia 0
+  //El producto nace con existencia 0 gabi
   try {
     const resultado = db
       .prepare(
@@ -86,7 +80,6 @@ function crearProducto(datos, archivo) {
          VALUES (?, ?, ?, ?, 0, ?, ?, ?)`
       )
       .run(codigo, nombre, descripcion, Math.round(precio * 100) / 100, estado, archivo.buffer, tipoImagen);
-
     return { ok: true, id: Number(resultado.lastInsertRowid), mensaje: 'Producto guardado.' };
   } catch (e) {
     // Por si dos personas guardan el mismo código casi al mismo tiempo
@@ -97,9 +90,7 @@ function crearProducto(datos, archivo) {
   }
 }
 
-/**
- * Devuelve la imagen BLOB y su tipo, o undefined si el producto no existe.
- */
+//Devuelve la imagen BLOB y su tipo, o undefined si el producto no existe
 function obtenerImagen(id) {
   return db.prepare('SELECT imagen, imagen_mime FROM PRODUCTOS WHERE id = ?').get(id);
 }
@@ -133,9 +124,7 @@ function listarProductos(filtros = {}) {
   } else if (existencia === 'agotado') {
     condiciones.push('cantidad <= 0');
   }
-
   const whereSql = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
-
   const filaTotal = db
     .prepare(`SELECT COUNT(*) AS total FROM PRODUCTOS ${whereSql}`)
     .get(...parametros);
@@ -161,7 +150,6 @@ function listarProductos(filtros = {}) {
        LIMIT ? OFFSET ?`
     )
     .all(...parametros, POR_PAGINA, offset);
-
   const productos = filas.map((fila) => {
     const cantidad = Number(fila.cantidad || 0);
     return {
@@ -175,7 +163,6 @@ function listarProductos(filtros = {}) {
       existencia_baja: cantidad <= UMBRAL_EXISTENCIA_BAJA
     };
   });
-
   return {
     productos,
     pagina,
@@ -184,11 +171,9 @@ function listarProductos(filtros = {}) {
     totalPaginas
   };
 }
-
 function obtenerProductoPorId(id) {
   const numeroId = Number(id);
   if (!Number.isInteger(numeroId) || numeroId <= 0) return null;
-
   const fila = db
     .prepare(
       `SELECT
@@ -204,9 +189,7 @@ function obtenerProductoPorId(id) {
        WHERE id = ?`
     )
     .get(numeroId);
-
   if (!fila) return null;
-
   return {
     id: fila.id,
     codigo: fila.codigo_consulta,
@@ -218,15 +201,13 @@ function obtenerProductoPorId(id) {
     tiene_imagen: Boolean(fila.tiene_imagen)
   };
 }
-
 function actualizarProducto(id, datos, archivo) {
   const numeroId = Number(id);
   if (!Number.isInteger(numeroId) || numeroId <= 0) {
-    return error('Producto no válido.');
+    return error('Producto no válido');
   }
-
   const actual = db.prepare('SELECT id, nombre FROM PRODUCTOS WHERE id = ?').get(numeroId);
-  if (!actual) return error('El producto no existe.');
+  if (!actual) return error('El producto no existe');
 
   const codigo = String(datos.codigo || '').trim();
   const nombre = String(datos.nombre || '').trim();
@@ -236,18 +217,16 @@ function actualizarProducto(id, datos, archivo) {
 
   const errorCodigo = validarCodigo(codigo);
   if (errorCodigo) return errorCodigo;
-  if (!nombre) return error('Ingresa el nombre del producto.', 'nombre');
+  if (!nombre) return error('Ingresa el nombre del producto', 'nombre');
   if (!Number.isFinite(precio) || precio <= 0) {
-    return error('El precio debe ser un número mayor a 0.', 'precio');
+    return error('El precio debe ser un número mayor a 0', 'precio');
   }
-  if (!ESTADOS_VALIDOS.includes(estado)) return error('Selecciona un estado válido.', 'estado');
+  if (!ESTADOS_VALIDOS.includes(estado)) return error('Selecciona un estado válido', 'estado');
 
   const repetido = db
     .prepare('SELECT id FROM PRODUCTOS WHERE codigo_consulta = ? AND id != ?')
     .get(codigo, numeroId);
   if (repetido) return error('Ya existe otro producto con ese código', 'codigo');
-  // Solo se revisa si el nombre cambio: asi un producto que ya tuviera un nombre repetido
-  // (de antes de esta validacion) todavia se puede editar sin tocar su nombre.
   if (normalizarNombre(nombre) !== normalizarNombre(actual.nombre) && buscarNombreRepetido(nombre, numeroId)) {
     return error('Ya existe otro producto con ese nombre', 'nombre');
   }

@@ -43,12 +43,10 @@ function ahoraTexto() {
 function formatoNumero(n) {
   return Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
-
 function dinero(n) {
   return '$' + formatoNumero(n);
 }
-
-// Convierte lo que escribió el usuario ("14", "14.5", "$1,200.50") en número; NaN si no es válido
+// Convierte lo que escribió el usuario en número; NaN si no es válido
 function aNumero(texto) {
   const limpio = String(texto).replace(/[$,\s]/g, '');
   const numero = Number(limpio);
@@ -64,12 +62,10 @@ function actualizarTotal() {
   const centavos = lineas.reduce((suma, l) => suma + Math.round(importeLinea(l) * 100), 0);
   totalCompra.textContent = formatoNumero(centavos / 100);
 }
-
 // mensaje
 const mensaje = document.createElement('p');
 mensaje.className = 'msj_error';
 mensaje.setAttribute('role', 'alert');
-
 function mostrarMensaje(texto, tipo) {
   mensaje.textContent = texto;
   mensaje.style.color = tipo === 'ok' ? '#356F4B' : '';
@@ -96,24 +92,19 @@ async function cargarFolio() {
     campoFolio.value = '';
   }
 }
-
 //tabla detalles
-
 function cambiarCantidad(linea, nueva) {
   if (nueva < 1) {
-    // Bajar de 1 quita la línea de la compra
+   
     lineas = lineas.filter((l) => l !== linea);
   } else {
     linea.cantidad = Math.min(nueva, 1000000);
   }
   dibujarTabla();
 }
-
 function crearFila(linea) {
   const fila = document.createElement('tr');
   const celdaImporte = crear('td', 'col_total al_derecha', dinero(importeLinea(linea)));
-
-  // Cantidad: botones − / + y un campo para escribir cantidades grandes
   const celdaCantidad = crear('td', 'col_cantidad');
   const control = crear('div', 'control_cantidad');
   const menos = crear('button', '', '−');
@@ -179,12 +170,11 @@ function crearFila(linea) {
   );
   return fila;
 }
-
 function dibujarTabla() {
   cuerpo.innerHTML = '';
   if (lineas.length === 0) {
     const fila = document.createElement('tr');
-    const celda = crear('td', '', 'Agrega productos con el lector de códigos o buscándolos por nombre.');
+    const celda = crear('td', '', 'Agrega productos con el lector de códigos o buscándolos por nombre');
     celda.colSpan = 5;
     fila.appendChild(celda);
     cuerpo.appendChild(fila);
@@ -193,7 +183,6 @@ function dibujarTabla() {
   }
   actualizarTotal();
 }
-
 // Agrega el producto con cantidad 1, o suma 1 si ya estaba en la compra
 function agregarProducto(producto) {
   const existente = lineas.find((l) => l.id === producto.id);
@@ -250,25 +239,23 @@ formDetalle.addEventListener('submit', async (evento) => {
         const iguales = encontrados.filter((p) => p.nombre.toLowerCase() === nombre.toLowerCase());
         if (iguales.length === 1) elegido = iguales[0];
       }
-
       if (!elegido) {
         mostrarMensaje(
           encontrados.length === 0
-            ? 'No se encontró ningún producto activo que coincida con "' + nombre + '".'
-            : 'Hay varios productos que coinciden con "' + nombre + '". Elige uno de las sugerencias o escribe su código.'
+            ? 'No se encontró ningún producto activo que coincida con "' + nombre + '"'
+            : 'Hay varios productos que coinciden con "' + nombre + '". Elige uno de las sugerencias o escribe su código'
         );
         return;
       }
       agregarProducto(elegido);
     } else {
-      mostrarMensaje('Escribe o escanea un código, o busca un producto por nombre.');
+      mostrarMensaje('Escribe o escanea un código, o busca un producto por nombre');
     }
   } catch (e) {
-    mostrarMensaje('No se pudo conectar con el servidor.');
+    mostrarMensaje('No se pudo conectar con el servidor');
   }
 });
-
-// Sugerencias mientras se escribe el nombre (lista nativa del navegador)
+// Sugerencias mientras se escribe el nombre
 const listaSugerencias = document.createElement('datalist');
 listaSugerencias.id = 'sugerencias_producto';
 document.body.appendChild(listaSugerencias);
@@ -310,12 +297,10 @@ campoNombre.addEventListener('input', () => {
 });
 
 // confirma compra
-
 botonConfirmar.addEventListener('click', async () => {
   if (guardando) return;
   quitarMensaje();
 
-  // Revisiones rápidas de pantalla; el servidor vuelve a validar todo
   if (!usuario) {
     mostrarMensaje('Tu sesión no es válida. Vuelve a iniciar sesión.');
     return;
@@ -370,11 +355,11 @@ botonConfirmar.addEventListener('click', async () => {
     mostrarMensaje(
       '✓ Compra ' + datos.folio_texto + ' registrada: ' + datos.unidades +
         (datos.unidades === 1 ? ' pieza' : ' piezas') + ', total ' + dinero(datos.total) +
-        '. Las existencias ya se actualizaron.',
+        '. Las existencias ya se actualizaron',
       'ok'
     );
   } catch (e) {
-    mostrarMensaje('No se pudo conectar con el servidor. La compra no se registró.');
+    mostrarMensaje('No se pudo conectar con el servidor. La compra no se registró');
   } finally {
     guardando = false;
     botonConfirmar.disabled = false;

@@ -18,7 +18,6 @@
   --fuente_texto: "Inter", Arial, sans-serif;
 }
 
-/* 2. Base */
 * {
   box-sizing: border-box; /* Hace que el relleno cuente dentro del ancho definido */
 }
@@ -928,10 +927,25 @@ body.pagina-login {
 }
 
 .form_reporte {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: 14px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.form_reporte .campo {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.form_reporte .campo_texto {
+  width: 100%;
+}
+
+.form_reporte button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-width: 96px;
 }
 
 .mini_producto {
@@ -2101,7 +2115,7 @@ body.pagina-login {
 @media print {
   @page {
     size: letter;
-    margin: 48px;
+    margin: 7px;
   }
 
   body {

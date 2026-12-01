@@ -7,6 +7,7 @@
     <title>Inventario actual | Dolcetto</title>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="estilos/estilos.css">
+    <script src="script/reporte-inventario.js" defer></script>
 </head>
 <body>
     <header class="encabezado">
@@ -17,7 +18,7 @@
             <a class="menu_opcion" href="devolucion.html">Devolución</a>
             <a class="menu_opcion" href="compra.html">Compra</a>
             <a class="menu_opcion" href="productos.html">Productos</a>
-            <a class="menu_opcion menu_activa" href="reportes.html" aria-current="page">Reportes</a>
+            <a class="menu_opcion menu_activa" href="reporte_ventas.html" aria-current="page">Reportes</a>
             <a class="menu_opcion" href="usuario.html">Usuarios</a>
         </nav>
         <div class="cuenta"><span class="chip_usuario">admin · Administrador</span><a class="boton_sec" href="#">Cerrar sesión</a></div>
@@ -41,8 +42,8 @@
             </div>
         </section>
         <nav class="pestanas pestanas_reportes" aria-label="Tipos de reporte">
-            <a class="pestana pestana_activa" href="reporte_inventario.html" aria-current="page">Inventario actual</a>
             <a class="pestana pestana_secunda" href="reporte_ventas.html">Ventas por rango</a>
+            <a class="pestana pestana_activa" href="reporte_inventario.html" aria-current="page">Inventario actual</a>
             <a class="pestana pestana_secunda" href="reporte_compras.html">Compras por rango</a>
             <a class="pestana pestana_secunda" href="reporte_devoluciones.html">Devoluciones por rango</a>
             <a class="pestana pestana_secunda" href="reporte_cierre.html">Cierre de caja</a>
@@ -57,11 +58,13 @@
                 <div class="campo">
                     <label for="sel_estado">Estado</label>
                     <select class="campo_texto" id="sel_estado" name="sel_estado">
-                        <option value="activos">Solo activos</option>
                         <option value="">Todos</option>
+                        <option value="activos">Solo activos</option>
+                        
                         <option value="inactivos">Solo inactivos</option>
                     </select>
                 </div>
+                <button type="button" id="btn_limpiar" class="boton_sec">Limpiar</button>
                 <button class="boton_prin" type="submit">Aplicar</button>
             </form>
         </section>

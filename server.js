@@ -10,21 +10,22 @@ const { listarCajerosVentas, listarVentas } = require('./historial_ventas_bdd');
 const { listarUsuarios } = require('./usuarios_bdd');
 const { listarProductosParaVenta, buscarProductoPorCodigo, registrarVenta } = require('./venta_operador_bdd');
 const { buscarVentasParaDevolucion, obtenerDetalleVentaDevolucion, registrarDevolucion } = require('./devolucion_operador_bdd');
+const { listarDevoluciones, obtenerDetalleDevolucion } = require('./devolucion-historial');
+const { reporteVentas, listarCajerosReporte, csvVentas, reporteInventario, csvInventario,reporteCompras,csvCompras,reporteDevoluciones,csvDevoluciones,reporteCierre,csvCierre} = require('./reportes');
 //AGREGUÉ, GABRIELa
 const app = express();
 app.use(express.json());
 // Multer recibe los formularios con archivos. memoryStorage deja la imagen en memoria (Buffer)
 // para guardarla como BLOB en SQLite, sin crear archivos en disco. Maximo 2 MB.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
-// publicacion de las carpetas que se ocupa para el estilo
+
 app.use('/estilos', express.static(path.join(__dirname, 'estilos')));
 app.use('/imagenes', express.static(path.join(__dirname, 'imagenes')));
 app.use('/script', express.static(path.join(__dirname, 'script')));
 
 // Pagina inicial
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-
-// Demas paginas .html (cada una carga sus propios scripts desde su HTML)
+// cada una carga sus propios scripts desde su HTML
 app.use((req, res, next) => {
   if (req.method === 'GET' && /^\/[a-z_]+\.html$/.test(req.path)) {
     return res.sendFile(path.join(__dirname, req.path));
@@ -61,8 +62,8 @@ app.get('/api/productos/:id', (req, res) => {
   }
 });
 
-// Crear producto (formulario con imagen)
-// upload.single('imagen') toma el archivo enviado con el nombre "imagen"
+// Crear producto
+// upload.single('imagen') toma el archivo enviado con el nombre imagen
 // y lo deja en req.file; los campos de texto quedan en req.body
 app.post('/api/productos', (req, res) => {
   upload.single('imagen')(req, res, (errorSubida) => {
@@ -129,6 +130,7 @@ app.get('/api/ventas/cajeros', (req, res) => {
     res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los cajeros.' });
   }
 });
+
 // Historial de ventas con filtros y paginacion
 app.get('/api/ventas', (req, res) => {
   try {
@@ -240,8 +242,46 @@ app.post('/api/devoluciones', (req, res) => {
     res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la devolucion.' });
   }
 });
-// COMPRAS
 
+// HISTORIAL DE DEVOLUCIONES
+// Consultar historial con filtros y paginación
+app.get('/api/devoluciones/historial', (req, res) => {
+  try {
+    const resultado = listarDevoluciones(req.query);
+    res.status(resultado.ok ? 200 : 400).json(resultado);
+  } catch (e) {
+    console.error(
+      'Error al listar el historial de devoluciones:',
+      e
+    );
+    res.status(500).json({
+      ok: false,
+      mensaje: 'No se pudo consultar el historial de devoluciones.'
+    });
+  }
+});
+
+// Consultar detalle de una devolución
+app.get('/api/devoluciones/historial/:folio', (req, res) => {
+  try {
+    const resultado = obtenerDetalleDevolucion(
+      req.params.folio
+    );
+    res.status(resultado.ok ? 200 : 404).json(resultado);
+  } catch (e) {
+    console.error(
+      'Error al obtener el detalle de la devolución:',
+      e
+    );
+    res.status(500).json({
+      ok: false,
+      mensaje: 'No se pudo obtener el detalle de la devolución.'
+    });
+  }
+});
+
+
+// COMPRAS
 // Folio que tendra la siguiente compra (solo se muestra; el real lo asigna SQLite al guardar)
 app.get('/api/compras/siguiente-folio', (req, res) => {
   try {
@@ -304,14 +344,149 @@ app.get('/api/compras/proveedores', (req, res) => {
   }
 });
 
-// Detalle de una compra por folio ("Ver detalle")
+// Detalle de una compra por folio
 app.get('/api/compras/:folio', (req, res) => {
   try {
     const resultado = compras.obtenerDetalleCompra(req.params.folio);
     res.status(resultado.ok ? 200 : resultado.status || 404).json(resultado);
   } catch (e) {
     console.error('Error al obtener detalle de compra:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudo obtener el detalle de la compra.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudo obtener el detalle de la compra' });
+  }
+});
+
+// REPORTES - VENTAS POR RANGO
+app.get('/api/reportes/ventas/cajeros', (req, res) => {
+  try {
+    res.json(listarCajerosReporte());
+  } catch (e) {
+    console.error('Error al listar cajeros del reporte:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los cajeros' });
+  }
+});
+
+app.get('/api/reportes/ventas', (req, res) => {
+  try {
+    const resultado = reporteVentas(req.query);
+    res.status(resultado.ok ? 200 : 400).json(resultado);
+  } catch (e) {
+    console.error('Error al generar reporte de ventas:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo generar el reporte de ventas' });
+  }
+});
+
+app.get('/api/reportes/ventas/csv', (req, res) => {
+  try {
+    const resultado = csvVentas(req.query);
+    if (!resultado.ok) {
+      return res.status(400).json(resultado);
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${resultado.nombreArchivo}"`);
+    return res.send(resultado.contenido);
+  } catch (e) {
+    console.error('Error al exportar CSV de ventas:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo exportar el CSV' });
+  }
+});
+// REPORTES - INVENTARIO ACTUAL
+app.get('/api/reportes/inventario', (req, res) => {
+  try {
+    const resultado = reporteInventario(req.query);
+    res.status(resultado.ok ? 200 : 400).json(resultado);
+  } catch (e) {
+    console.error('Error al generar reporte de inventario:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo generar el reporte de inventario' });
+  }
+});
+
+app.get('/api/reportes/inventario/csv', (req, res) => {
+  try {
+    const resultado = csvInventario(req.query);
+    if (!resultado.ok) {
+      return res.status(400).json(resultado);
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${resultado.nombreArchivo}"`);
+    return res.send(resultado.contenido);
+  } catch (e) {
+    console.error('Error al exportar CSV de inventario:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo exportar el CSV de inventario' });
+  }
+});
+// REPORTES - COMPRAS POR RANGO
+app.get('/api/reportes/compras', (req, res) => {
+  try {
+    const resultado = reporteCompras(req.query);
+    res.status(resultado.ok ? 200 : 400).json(resultado);
+  } catch (e) {
+    console.error('Error al generar reporte de compras:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo generar el reporte de compras' });
+  }
+});
+
+app.get('/api/reportes/compras/csv', (req, res) => {
+  try {
+    const resultado = csvCompras(req.query);
+    if (!resultado.ok) {
+      return res.status(400).json(resultado);
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${resultado.nombreArchivo}"`);
+    return res.send(resultado.contenido);
+  } catch (e) {
+    console.error('Error al exportar CSV de compras:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo exportar el CSV de compras' });
+  }
+});
+// REPORTES - DEVOLUCIONES POR RANGO
+app.get('/api/reportes/devoluciones', (req, res) => {
+  try {
+    const resultado = reporteDevoluciones(req.query);
+    res.status(resultado.ok ? 200 : 400).json(resultado);
+  } catch (e) {
+    console.error('Error al generar reporte de devoluciones:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo generar el reporte de devoluciones' });
+  }
+});
+
+app.get('/api/reportes/devoluciones/csv', (req, res) => {
+  try {
+    const resultado = csvDevoluciones(req.query);
+    if (!resultado.ok) {
+      return res.status(400).json(resultado);
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${resultado.nombreArchivo}"`);
+    return res.send(resultado.contenido);
+  } catch (e) {
+    console.error('Error al exportar CSV de devoluciones:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo exportar el CSV de devoluciones' });
+  }
+});
+// REPORTES - CIERRE DE CAJA
+app.get('/api/reportes/cierre', (req, res) => {
+  try {
+    const resultado = reporteCierre(req.query);
+    res.status(resultado.ok ? 200 : 400).json(resultado);
+  } catch (e) {
+    console.error('Error al generar cierre de caja:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo generar el cierre de caja' });
+  }
+});
+
+app.get('/api/reportes/cierre/csv', (req, res) => {
+  try {
+    const resultado = csvCierre(req.query);
+    if (!resultado.ok) {
+      return res.status(400).json(resultado);
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${resultado.nombreArchivo}"`);
+    return res.send(resultado.contenido);
+  } catch (e) {
+    console.error('Error al exportar CSV de cierre de caja:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo exportar el CSV de cierre' });
   }
 });
 app.listen(3000, () => console.log('Dolcetto en http://localhost:3000'));

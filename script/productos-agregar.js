@@ -11,8 +11,6 @@ const campoPrecio = document.getElementById('precio_producto');
 const campoEstado = document.getElementById('sel_estado');
 const campoDesc = document.getElementById('desc_producto');
 
-// Mensaje de error debajo del nombre, igual que el del codigo (#msj_codigo).
-// Si producto_form.html trae un <p id="msj_nombre"> se usa ese; si no, se crea aqui.
 let msjNombre = document.getElementById('msj_nombre');
 if (!msjNombre) {
   msjNombre = document.createElement('p');
@@ -25,10 +23,8 @@ const params = new URLSearchParams(window.location.search);
 const idEdicion = params.get('id');
 const esEdicion = Boolean(idEdicion);
 
-// El precio no puede ser negativo ni cero. Se agrega min 
-// las flechas del campo ya no bajan de 0.01 y el navegador avisa si el valor es menor.
+
 campoPrecio.min = '0.01';
-// Evita escribir signos y la letra e (los campos numéricos la aceptan como notación científica)
 campoPrecio.addEventListener('keydown', (evento) => {
   if (['-', '+', 'e', 'E'].includes(evento.key)) evento.preventDefault();
 });
@@ -60,10 +56,9 @@ function mostrarError(resultado) {
   formulario.insertBefore(mensajeGeneral, formulario.querySelector('.acciones_form'));
 }
 
-// Al corregir el codigo o el nombre, su mensaje de error desaparece
+// al corregir el codigo o el nombre, su mensaje de error desaparece
 campoCodigo.addEventListener('input', () => msjCodigo.classList.add('oculto'));
 campoNombre.addEventListener('input', () => msjNombre.classList.add('oculto'));
-// Evita escribir letras o símbolos en el código de barras (deja teclas de control como Backspace, Tab, flechas)
 campoCodigo.addEventListener('keydown', (evento) => {
   const teclasPermitidas = [
     'Backspace',
@@ -84,12 +79,11 @@ campoCodigo.addEventListener('keydown', (evento) => {
 
   if (!/^\d$/.test(evento.key)) {
     evento.preventDefault();
-    msjCodigo.textContent = 'El código de barras solo acepta números.';
+    msjCodigo.textContent = 'El código de barras solo acepta números';
     msjCodigo.classList.remove('oculto');
   }
 });
 
-// Si pegan texto con letras, elimina todo lo que no sea dígito
 campoCodigo.addEventListener('input', () => {
   const limpio = campoCodigo.value.replace(/\D+/g, '');
   if (campoCodigo.value !== limpio) {
@@ -125,20 +119,16 @@ inputImagen.addEventListener('change', () => {
   vistaPrevia.appendChild(img);
 });
 
-// Si viene ?id=... en la URL, carga los datos del producto para editar
 async function cargarDatosEdicion() {
   if (!esEdicion) return;
-
   if (tituloFormulario) tituloFormulario.textContent = 'Editar producto';
   if (campoId) campoId.value = idEdicion;
   if (botonGuardar) botonGuardar.disabled = true;
-
   try {
     const respuesta = await fetch(`/api/productos/${encodeURIComponent(idEdicion)}`);
     const resultado = await respuesta.json();
-
     if (!respuesta.ok || !resultado.ok || !resultado.producto) {
-      mostrarError({ mensaje: resultado.mensaje || 'No se pudo cargar el producto.' });
+      mostrarError({ mensaje: resultado.mensaje || 'No se pudo cargar el producto' });
       return;
     }
 
@@ -155,18 +145,17 @@ async function cargarDatosEdicion() {
       mostrarImagenUrl(`/api/productos/${p.id}/imagen?t=${Date.now()}`, p.nombre);
     }
   } catch (e) {
-    mostrarError({ mensaje: 'No se pudo conectar con el servidor para cargar el producto.' });
+    mostrarError({ mensaje: 'No se pudo conectar con el servidor para cargar el producto' });
   } finally {
     if (botonGuardar) botonGuardar.disabled = false;
   }
 }
 
-// Guardar producto (crear con POST o actualizar con PUT)
+// Guardar producto 
 formulario.addEventListener('submit', async (evento) => {
   evento.preventDefault();
   limpiarMensajes();
 
-  // FormData permite enviar texto y archivo juntos
   const datos = new FormData();
   datos.append('codigo', campoCodigo.value);
   datos.append('nombre', campoNombre.value);
@@ -174,7 +163,6 @@ formulario.addEventListener('submit', async (evento) => {
   datos.append('estado', campoEstado.value);
   datos.append('descripcion', campoDesc.value);
   if (inputImagen.files[0]) datos.append('imagen', inputImagen.files[0]);
-
   const url = esEdicion ? `/api/productos/${encodeURIComponent(idEdicion)}` : '/api/productos';
   const metodo = esEdicion ? 'PUT' : 'POST';
 
@@ -183,14 +171,13 @@ formulario.addEventListener('submit', async (evento) => {
     // OJO: no se escribe Content-Type; el navegador lo pone solo con FormData
     const respuesta = await fetch(url, { method: metodo, body: datos });
     const resultado = await respuesta.json();
-
     if (!resultado.ok) {
       mostrarError(resultado);
       return;
     }
     window.location.href = 'productos.html';
   } catch (e) {
-    mostrarError({ mensaje: 'No se pudo conectar con el servidor.' });
+    mostrarError({ mensaje: 'No se pudo conectar con el servidor' });
   } finally {
     botonGuardar.disabled = false;
   }

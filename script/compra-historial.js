@@ -13,7 +13,6 @@ const rango = document.querySelector('.pie_tabla > span');
 const paginacion = document.getElementById('paginacion');
 
 let paginaActual = 1;
-// textContent (no innerHTML) a proposito: un proveedor con simbolos como < o > nunca se interpreta como HTML
 function crear(etiqueta, clase, texto) {
   const elemento = document.createElement(etiqueta);
   if (clase) elemento.className = clase;
@@ -257,14 +256,12 @@ async function cargarCompras() {
   }
 }
 
-// Boton "Aplicar"
 formFiltros.addEventListener('submit', (evento) => {
   evento.preventDefault();
   paginaActual = 1;
   cargarCompras();
 });
 
-// Boton "Limpiar filtros" (type="reset"): el navegador vacia el formulario y despues se recarga la lista completa
 formFiltros.addEventListener('reset', () => {
   paginaActual = 1;
   setTimeout(cargarCompras, 0); // en el evento reset los campos todavia no se han limpiado
