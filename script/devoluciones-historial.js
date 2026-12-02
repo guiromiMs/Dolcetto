@@ -1,5 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('form_filtros');
+  const chkFolio = document.getElementById('chk_folio');
+  const inputFolio = document.getElementById('buscar_folio');
+  const chkFecha = document.getElementById('chk_fecha');
+  const inputFechaInicial = document.getElementById('fecha_inicial');
+  const inputFechaFinal = document.getElementById('fecha_final');
+  const chkMotivo = document.getElementById('chk_motivo');
+  const selMotivo = document.getElementById('filtro_motivo');
+
   const tbody = document.getElementById('cuerpo_devoluciones');
   const paginacion = document.getElementById('paginacion');
   const textoPaginacion =
@@ -16,6 +24,158 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const LIMITE_POR_PAGINA = 10;
   let paginaActual = 1;
+
+  function escaparHTML(valor) {
+    return String(valor ?? '').replace(
+      /[&<>"']/g,
+      (caracter) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[caracter]
+    );
+  }
+
+  // Tarjeta visual de alerta para validación de filtros
+  const alertaFiltro = document.createElement('div');
+  alertaFiltro.id = 'alerta_filtro_devoluciones';
+  alertaFiltro.setAttribute('role', 'alert');
+  alertaFiltro.style.cssText = `
+    display: none;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: #fdf2f2;
+    border: 1px solid #f5c2c7;
+    color: #861427;
+    font-size: 0.92rem;
+    font-weight: 500;
+  `;
+  form.insertAdjacentElement('afterend', alertaFiltro);
+
+  function mostrarMensajeFiltro(mensaje) {
+    alertaFiltro.innerHTML = `
+      <span style="
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #861427;
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.8rem;
+        flex-shrink: 0;
+      ">!</span>
+      <span>${escaparHTML(mensaje)}</span>
+    `;
+    alertaFiltro.style.display = 'flex';
+  }
+
+  function ocultarMensajeFiltro() {
+    alertaFiltro.style.display = 'none';
+    alertaFiltro.innerHTML = '';
+  }
+
+  function validarFiltrosSeleccionados() {
+    ocultarMensajeFiltro();
+
+    if (!chkFolio?.checked && !chkFecha?.checked && !chkMotivo?.checked) {
+      mostrarMensajeFiltro('Seleccione un tipo de filtro.');
+      chkFolio?.focus();
+      return false;
+    }
+
+    if (chkFolio?.checked && inputFolio.value.trim() === '') {
+      mostrarMensajeFiltro('Escriba un número de folio para realizar la búsqueda.');
+      inputFolio.focus();
+      return false;
+    }
+
+    if (chkFecha?.checked) {
+      const tieneInicio = Boolean(inputFechaInicial.value);
+      const tieneFinal = Boolean(inputFechaFinal.value);
+
+      if (!tieneInicio && !tieneFinal) {
+        mostrarMensajeFiltro('Ingrese fecha de inicio y fecha final.');
+        inputFechaInicial.focus();
+        return false;
+      }
+      if (!tieneInicio) {
+        mostrarMensajeFiltro('Ingrese fecha de inicio.');
+        inputFechaInicial.focus();
+        return false;
+      }
+      if (!tieneFinal) {
+        mostrarMensajeFiltro('Ingrese fecha final.');
+        inputFechaFinal.focus();
+        return false;
+      }
+      if (inputFechaInicial.value > inputFechaFinal.value) {
+        mostrarMensajeFiltro('La fecha de inicio no puede ser mayor que la fecha final.');
+        inputFechaInicial.focus();
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  // Marcar/limpiar checkboxes automáticamente al interactuar con los campos
+  inputFolio?.addEventListener('input', () => {
+    ocultarMensajeFiltro();
+    if (inputFolio.value.trim() !== '') {
+      chkFolio.checked = true;
+    }
+  });
+
+  [inputFechaInicial, inputFechaFinal].forEach((campoFecha) => {
+    campoFecha?.addEventListener('change', () => {
+      ocultarMensajeFiltro();
+      if (inputFechaInicial.value || inputFechaFinal.value) {
+        chkFecha.checked = true;
+      }
+    });
+  });
+
+  selMotivo?.addEventListener('change', () => {
+    ocultarMensajeFiltro();
+    chkMotivo.checked = true;
+  });
+
+  chkFolio?.addEventListener('change', () => {
+    ocultarMensajeFiltro();
+    if (chkFolio.checked) {
+      inputFolio.focus();
+    } else {
+      inputFolio.value = '';
+    }
+  });
+
+  chkFecha?.addEventListener('change', () => {
+    ocultarMensajeFiltro();
+    if (!chkFecha.checked) {
+      inputFechaInicial.value = '';
+      inputFechaFinal.value = '';
+    } else {
+      inputFechaInicial.focus();
+    }
+  });
+
+  chkMotivo?.addEventListener('change', () => {
+    ocultarMensajeFiltro();
+    if (!chkMotivo.checked) {
+      selMotivo.value = '';
+    } else {
+      selMotivo.focus();
+    }
+  });
+
   const formatoFechaHora = (valor) => {
     const fecha = String(valor || '');
     return fecha.replace('T', ' ').slice(0, 16);
@@ -66,19 +226,16 @@ document.addEventListener('DOMContentLoaded', () => {
   function obtenerFiltros() {
     const filtros = new URLSearchParams();
     // Filtro por folio
-    if (document.getElementById('chk_folio')?.checked) {
-      const folio =
-        document.getElementById('buscar_folio')?.value.trim();
+    if (chkFolio?.checked) {
+      const folio = inputFolio?.value.trim();
       if (folio) {
         filtros.set('folio', folio);
       }
     }
     // Filtro por fecha
-    if (document.getElementById('chk_fecha')?.checked) {
-      const fechaInicial =
-        document.getElementById('fecha_inicial')?.value;
-      const fechaFinal =
-        document.getElementById('fecha_final')?.value;
+    if (chkFecha?.checked) {
+      const fechaInicial = inputFechaInicial?.value;
+      const fechaFinal = inputFechaFinal?.value;
       if (fechaInicial) {
         filtros.set('fechaInicial', fechaInicial);
       }
@@ -87,9 +244,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     // Filtro por motivo
-    if (document.getElementById('chk_motivo')?.checked) {
-      const motivo =
-        document.getElementById('filtro_motivo')?.value;
+    if (chkMotivo?.checked) {
+      const motivo = selMotivo?.value;
       if (motivo) {
         filtros.set('motivo', motivo);
       }
@@ -373,20 +529,6 @@ document.addEventListener('DOMContentLoaded', () => {
       `/api/devoluciones/historial/${encodeURIComponent(folio)}`
     );
     return datos.devolucion;
-  }
-
-  function escaparHTML(valor) {
-    return String(valor ?? '').replace(
-      /[&<>"']/g,
-      (caracter) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      })[caracter]
-    );
-
   }
 
   function mostrarDetalleModal(devolucion) {
@@ -766,11 +908,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   form.addEventListener('submit', (evento) => {
     evento.preventDefault();
+    if (!validarFiltrosSeleccionados()) return;
     paginaActual = 1;
     cargarHistorial();
   });
   // LIMPIAR FILTROS
   form.addEventListener('reset', () => {
+    ocultarMensajeFiltro();
     window.setTimeout(() => {
       paginaActual = 1;
       cargarHistorial();

@@ -19,24 +19,60 @@ document.addEventListener('DOMContentLoaded', () => {
   const cabeceraImpresion = document.querySelector('.cabecera_impresion');
   const pieImpresion = document.querySelector('.pie_impresion');
 
-  // Banner integrado en pantalla para errores de consulta, CSV o impresión
-  const bannerReporte = document.createElement('p');
-  bannerReporte.className = 'msj_error oculto';
-  bannerReporte.setAttribute('role', 'alert');
-  bannerReporte.style.marginBottom = '0.75rem';
-  const tablaContenedor = tbody?.closest('.tabla_scroll, table');
-  if (tablaContenedor && tablaContenedor.parentNode) {
-    tablaContenedor.parentNode.insertBefore(bannerReporte, tablaContenedor);
+  function escaparHTML(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, (caracter) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[caracter]));
+  }
+
+  // Tarjeta visual de alerta (mismo diseño que el resto de los módulos)
+  const alertaFiltro = document.createElement('div');
+  alertaFiltro.id = 'alerta_reporte_cierre';
+  alertaFiltro.setAttribute('role', 'alert');
+  alertaFiltro.style.cssText = `
+    display: none;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: #fdf2f2;
+    border: 1px solid #f5c2c7;
+    color: #861427;
+    font-size: 0.92rem;
+    font-weight: 500;
+  `;
+  if (form) {
+    form.insertAdjacentElement('afterend', alertaFiltro);
   }
 
   function mostrarErrorReporte(texto) {
-    bannerReporte.textContent = String(texto || '').replace(/\.+$/, '');
-    bannerReporte.classList.remove('oculto');
+    alertaFiltro.innerHTML = `
+      <span style="
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #861427;
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.8rem;
+        flex-shrink: 0;
+      ">!</span>
+      <span>${escaparHTML(texto)}</span>
+    `;
+    alertaFiltro.style.display = 'flex';
   }
 
   function ocultarErrorReporte() {
-    bannerReporte.textContent = '';
-    bannerReporte.classList.add('oculto');
+    alertaFiltro.style.display = 'none';
+    alertaFiltro.innerHTML = '';
   }
 
   let paginaActual = 1;
@@ -57,9 +93,47 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
   }
 
-  // fecha de hoy
+  function actualizarLimiteFecha() {
+    const hoy = fechaHoyLocal();
+    if (inpFecha) {
+      inpFecha.max = hoy;
+    }
+    return hoy;
+  }
+
+  function validarFechaCierre() {
+    ocultarErrorReporte();
+    const hoy = actualizarLimiteFecha();
+    const fechaSeleccionada = inpFecha?.value || '';
+
+    if (!fechaSeleccionada) {
+      mostrarErrorReporte('Seleccione una fecha para consultar el cierre de caja.');
+      inpFecha?.focus();
+      return false;
+    }
+
+    if (fechaSeleccionada > hoy) {
+      mostrarErrorReporte('No se puede seleccionar una fecha futura para el cierre de caja.');
+      inpFecha?.focus();
+      return false;
+    }
+
+    return true;
+  }
+
+  // Inicializa el campo con la fecha de hoy y bloquea días futuros en el calendario
   if (inpFecha) {
-    inpFecha.value = fechaHoyLocal();
+    const hoy = actualizarLimiteFecha();
+    inpFecha.value = hoy;
+
+    inpFecha.addEventListener('change', () => {
+      const limiteHoy = actualizarLimiteFecha();
+      if (inpFecha.value && inpFecha.value > limiteHoy) {
+        mostrarErrorReporte('No se puede seleccionar una fecha futura para el cierre de caja.');
+      } else {
+        ocultarErrorReporte();
+      }
+    });
   }
 
   function obtenerUsuarioActual() {
@@ -133,7 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .map(
         (u) => `
         <tr>
-          <td class="col_usuario">${u.usuario}</td>
+          <td class="col_usuario">${escaparHTML(u.usuario)}</td>
           <td class="col_cantidad al_derecha">${fmtEntero(u.tickets)}</td>
           <td class="col_total al_derecha">$${fmtMoneda(u.ventas)}</td>
           <td class="col_total al_derecha imp_rojo">−$${fmtMoneda(u.devoluciones)}</td>
@@ -176,6 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function cargarCierre(pagina = 1) {
+    if (!validarFechaCierre()) return;
     paginaActual = pagina;
     try {
       const resp = await fetch(`/api/reportes/cierre?${construirParams({ pagina })}`);
@@ -229,14 +304,15 @@ document.addEventListener('DOMContentLoaded', () => {
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      ocultarErrorReporte();
+      if (!validarFechaCierre()) return;
       cargarCierre(1);
     });
   }
 
   if (btnLimpiar) {
     btnLimpiar.addEventListener('click', () => {
-      if (inpFecha) inpFecha.value = fechaHoyLocal();
+      const hoy = actualizarLimiteFecha();
+      if (inpFecha) inpFecha.value = hoy;
       ocultarErrorReporte();
       cargarCierre(1);
     });
@@ -256,7 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnCsv) {
     btnCsv.addEventListener('click', async () => {
-      ocultarErrorReporte();
+      if (!validarFechaCierre()) return;
       try {
         const resp = await fetch(`/api/reportes/cierre/csv?${construirParams()}`);
         if (!resp.ok) {
@@ -287,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnImprimir) {
     btnImprimir.addEventListener('click', async () => {
-      ocultarErrorReporte();
+      if (!validarFechaCierre()) return;
       try {
         const resp = await fetch(`/api/reportes/cierre?${construirParams({ todas: 1 })}`);
         const data = await resp.json();

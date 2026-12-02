@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inpFinal = document.getElementById('fecha_final');
   const btnLimpiar = document.getElementById('btn_limpiar');
   const tbody = document.getElementById('cuerpo_reporte');
-  
+
   const elImporteAjustado = document.getElementById('importe_ajustado');
   const elNumDevs = document.getElementById('num_devs');
   const elUnidadesDev = document.getElementById('unidades_dev');
@@ -18,25 +18,94 @@ document.addEventListener('DOMContentLoaded', () => {
   const cabeceraImpresion = document.querySelector('.cabecera_impresion');
   const pieImpresion = document.querySelector('.pie_impresion');
 
-  // Banner integrado en pantalla para errores de consulta, CSV o impresión
-  const bannerReporte = document.createElement('p');
-  bannerReporte.className = 'msj_error oculto';
-  bannerReporte.setAttribute('role', 'alert');
-  bannerReporte.style.marginBottom = '0.75rem';
-  const tablaContenedor = tbody?.closest('.tabla_scroll, table');
-  if (tablaContenedor && tablaContenedor.parentNode) {
-    tablaContenedor.parentNode.insertBefore(bannerReporte, tablaContenedor);
+  function escaparHTML(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, (caracter) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[caracter]));
+  }
+
+  // Tarjeta visual de alerta para errores de fechas, consulta, CSV o impresión
+  const alertaFiltro = document.createElement('div');
+  alertaFiltro.id = 'alerta_reporte_devoluciones';
+  alertaFiltro.setAttribute('role', 'alert');
+  alertaFiltro.style.cssText = `
+    display: none;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: #fdf2f2;
+    border: 1px solid #f5c2c7;
+    color: #861427;
+    font-size: 0.92rem;
+    font-weight: 500;
+  `;
+  if (form) {
+    form.insertAdjacentElement('afterend', alertaFiltro);
   }
 
   function mostrarErrorReporte(texto) {
-    bannerReporte.textContent = String(texto || '').replace(/\.+$/, '');
-    bannerReporte.classList.remove('oculto');
+    alertaFiltro.innerHTML = `
+      <span style="
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #861427;
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.8rem;
+        flex-shrink: 0;
+      ">!</span>
+      <span>${escaparHTML(texto)}</span>
+    `;
+    alertaFiltro.style.display = 'flex';
   }
 
   function ocultarErrorReporte() {
-    bannerReporte.textContent = '';
-    bannerReporte.classList.add('oculto');
+    alertaFiltro.style.display = 'none';
+    alertaFiltro.innerHTML = '';
   }
+
+  function validarFechasReporte({ permitirVacio = false } = {}) {
+    ocultarErrorReporte();
+    const tieneInicio = Boolean(inpInicial?.value);
+    const tieneFinal = Boolean(inpFinal?.value);
+
+    if (!tieneInicio && !tieneFinal) {
+      if (permitirVacio) return true;
+      mostrarErrorReporte('Ingrese fecha de inicio y fecha final.');
+      inpInicial?.focus();
+      return false;
+    }
+    if (!tieneInicio) {
+      mostrarErrorReporte('Ingrese fecha de inicio.');
+      inpInicial?.focus();
+      return false;
+    }
+    if (!tieneFinal) {
+      mostrarErrorReporte('Ingrese fecha final.');
+      inpFinal?.focus();
+      return false;
+    }
+    if (inpInicial.value > inpFinal.value) {
+      mostrarErrorReporte('La fecha de inicio no puede ser mayor que la fecha final.');
+      inpInicial?.focus();
+      return false;
+    }
+    return true;
+  }
+
+  [inpInicial, inpFinal].forEach((campoFecha) => {
+    campoFecha?.addEventListener('change', ocultarErrorReporte);
+  });
 
   let paginaActual = 1;
 
@@ -212,7 +281,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      ocultarErrorReporte();
+      if (!validarFechasReporte()) return;
       cargarDevoluciones(1);
     });
   }
@@ -225,6 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
       cargarDevoluciones(1);
     });
   }
+
   if (navPaginacion) {
     navPaginacion.addEventListener('click', (e) => {
       const enlace = e.target.closest('a[data-pag]');
@@ -236,9 +306,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
   if (btnCsv) {
     btnCsv.addEventListener('click', async () => {
-      ocultarErrorReporte();
+      if (!validarFechasReporte({ permitirVacio: true })) return;
       try {
         const resp = await fetch(`/api/reportes/devoluciones/csv?${construirParams()}`);
         if (!resp.ok) {
@@ -266,9 +337,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
   if (btnImprimir) {
     btnImprimir.addEventListener('click', async () => {
-      ocultarErrorReporte();
+      if (!validarFechasReporte({ permitirVacio: true })) return;
       try {
         const resp = await fetch(`/api/reportes/devoluciones?${construirParams({ todas: 1 })}`);
         const data = await resp.json();

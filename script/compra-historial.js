@@ -13,33 +13,170 @@ const rango = document.querySelector('.pie_tabla > span');
 const paginacion = document.getElementById('paginacion');
 
 let paginaActual = 1;
+let cargandoDetalle = false;
+
 function crear(etiqueta, clase, texto) {
   const elemento = document.createElement(etiqueta);
   if (clase) elemento.className = clase;
   if (texto !== undefined) elemento.textContent = texto;
   return elemento;
 }
+
 function formatoNumero(n) {
   return Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
 function dinero(n) {
   return '$' + formatoNumero(n);
 }
 
-// Mensaje de error
-const mensaje = document.createElement('p');
-mensaje.className = 'msj_error';
-mensaje.setAttribute('role', 'alert');
+function escaparHTML(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, (caracter) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[caracter]));
+}
+
+// Tarjeta visual de alerta dentro del bloque de filtros
+const alertaFiltro = document.createElement('div');
+alertaFiltro.id = 'alerta_filtro_compras';
+alertaFiltro.setAttribute('role', 'alert');
+alertaFiltro.style.cssText = `
+  display: none;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: #fdf2f2;
+  border: 1px solid #f5c2c7;
+  color: #861427;
+  font-size: 0.92rem;
+  font-weight: 500;
+`;
+formFiltros.insertAdjacentElement('afterend', alertaFiltro);
 
 function mostrarMensaje(texto) {
-  mensaje.textContent = texto;
-  if (!mensaje.isConnected) formFiltros.after(mensaje);
+  alertaFiltro.innerHTML = `
+    <span style="
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #861427;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    ">!</span>
+    <span>${escaparHTML(texto)}</span>
+  `;
+  alertaFiltro.style.display = 'flex';
 }
 
 function quitarMensaje() {
-  mensaje.remove();
+  alertaFiltro.style.display = 'none';
+  alertaFiltro.innerHTML = '';
 }
 
+function validarFiltrosSeleccionados() {
+  quitarMensaje();
+
+  if (!chkFolio.checked && !chkFecha.checked && !chkProveedor.checked) {
+    mostrarMensaje('Seleccione un tipo de filtro.');
+    chkFolio.focus();
+    return false;
+  }
+
+  if (chkFolio.checked && campoFolio.value.trim() === '') {
+    mostrarMensaje('Escriba un número de folio para realizar la búsqueda.');
+    campoFolio.focus();
+    return false;
+  }
+
+  if (chkFecha.checked) {
+    const tieneInicio = Boolean(fechaInicial.value);
+    const tieneFinal = Boolean(fechaFinal.value);
+
+    if (!tieneInicio && !tieneFinal) {
+      mostrarMensaje('Ingrese fecha de inicio y fecha final.');
+      fechaInicial.focus();
+      return false;
+    }
+    if (!tieneInicio) {
+      mostrarMensaje('Ingrese fecha de inicio.');
+      fechaInicial.focus();
+      return false;
+    }
+    if (!tieneFinal) {
+      mostrarMensaje('Ingrese fecha final.');
+      fechaFinal.focus();
+      return false;
+    }
+    if (fechaInicial.value > fechaFinal.value) {
+      mostrarMensaje('La fecha de inicio no puede ser mayor que la fecha final.');
+      fechaInicial.focus();
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// Marca/limpia checkboxes automáticamente al interactuar con los campos
+campoFolio.addEventListener('input', () => {
+  quitarMensaje();
+  if (campoFolio.value.trim() !== '') {
+    chkFolio.checked = true;
+  }
+});
+
+[fechaInicial, fechaFinal].forEach((campoFecha) => {
+  campoFecha.addEventListener('change', () => {
+    quitarMensaje();
+    if (fechaInicial.value || fechaFinal.value) {
+      chkFecha.checked = true;
+    }
+  });
+});
+
+selProveedor.addEventListener('change', () => {
+  quitarMensaje();
+  chkProveedor.checked = true;
+});
+
+chkFolio.addEventListener('change', () => {
+  quitarMensaje();
+  if (chkFolio.checked) {
+    campoFolio.focus();
+  } else {
+    campoFolio.value = '';
+  }
+});
+
+chkFecha.addEventListener('change', () => {
+  quitarMensaje();
+  if (!chkFecha.checked) {
+    fechaInicial.value = '';
+    fechaFinal.value = '';
+  } else {
+    fechaInicial.focus();
+  }
+});
+
+chkProveedor.addEventListener('change', () => {
+  quitarMensaje();
+  if (!chkProveedor.checked) {
+    selProveedor.value = '';
+  } else {
+    selProveedor.focus();
+  }
+});
 
 // Solo se envian los filtros cuyas casillas estan marcadas (y que tengan algo escrito o elegido)
 function parametrosFiltros() {
@@ -79,79 +216,327 @@ async function cargarProveedores() {
   }
 }
 
-// Detalle de una compra: se despliega como una fila extra debajo de la compra
-function filaDetalle(datos) {
-  const fila = document.createElement('tr');
-  fila.className = 'fila_detalle';
-  const celda = document.createElement('td');
-  celda.colSpan = 8;
+// Ventana modal con el detalle de la compra (mismo diseño que Ventas y Devoluciones)
+function mostrarDetalleModal(compra, lineas) {
+  if (!document.getElementById('estilos-modal-compra')) {
+    const estilo = document.createElement('style');
+    estilo.id = 'estilos-modal-compra';
+    estilo.textContent = `
+      .modal-compra {
+        width: min(760px, calc(100% - 28px));
+        max-width: 760px;
+        max-height: 88vh;
+        padding: 0;
+        border: none;
+        border-radius: 20px;
+        background: transparent;
+        overflow: visible;
+        margin: auto;
+      }
 
-  const tabla = crear('table', 'tabla');
-  const encabezado = document.createElement('tr');
-  [
-    ['Código', 'col_codigo'],
-    ['Producto', 'col_producto'],
-    ['Cantidad', 'col_cantidad'],
-    ['Costo unitario', 'col_total al_derecha'],
-    ['Importe', 'col_total al_derecha']
-  ].forEach(([texto, clase]) => {
-    const th = crear('th', clase, texto);
-    th.scope = 'col';
-    encabezado.appendChild(th);
-  });
-  const thead = document.createElement('thead');
-  thead.appendChild(encabezado);
+      .modal-compra::backdrop {
+        background: rgba(30, 20, 35, 0.62);
+        backdrop-filter: blur(3px);
+      }
 
-  const tbody = document.createElement('tbody');
-  datos.lineas.forEach((l) => {
-    const tr = document.createElement('tr');
-    tr.append(
-      crear('td', 'col_codigo', l.codigo),
-      crear('td', 'col_producto', l.nombre),
-      crear('td', 'col_cantidad', String(l.cantidad)),
-      crear('td', 'col_total al_derecha', dinero(l.costo_unitario)),
-      crear('td', 'col_total al_derecha', dinero(l.importe))
-    );
-    tbody.appendChild(tr);
-  });
+      .modal-compra-tarjeta {
+        background: #fff;
+        border-radius: 20px;
+        overflow: hidden;
+        max-height: 88vh;
+        display: flex;
+        flex-direction: column;
+        font-family: Inter, Arial, sans-serif;
+        color: #333;
+        box-shadow: 0 18px 55px rgba(0, 0, 0, 0.20);
+      }
 
-  // Fila final con el total de la compra (calculado por el servidor)
-  const totales = document.createElement('tr');
-  const etiqueta = crear('td', '', 'Total de la compra · ' + datos.compra.articulos + ' piezas');
-  etiqueta.colSpan = 4;
-  etiqueta.style.fontWeight = '700';
-  const importe = crear('td', 'col_total al_derecha', dinero(datos.compra.total));
-  importe.style.fontWeight = '700';
-  totales.append(etiqueta, importe);
-  tbody.appendChild(totales);
+      .modal-compra-encabezado {
+        background: linear-gradient(135deg, #f1aa99, #F2D1C9);
+        color: #1f1414;
+        padding: 25px 28px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 15px;
+      }
 
-  tabla.append(thead, tbody);
-  celda.appendChild(tabla);
-  fila.appendChild(celda);
-  return fila;
-}
+      .modal-compra-encabezado h2 {
+        font-size: 23px;
+        margin: 4px 0;
+      }
 
-async function alternarDetalle(fila, enlace, folio) {
-  const siguiente = fila.nextElementSibling;
-  if (siguiente && siguiente.classList.contains('fila_detalle')) {
-    siguiente.remove();
-    enlace.textContent = 'Ver detalle';
-    return;
+      .modal-compra-cerrar {
+        border: none;
+        border-radius: 50%;
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
+        background: rgba(226, 111, 111, 0.18);
+        color: #fff;
+        font-size: 24px;
+        cursor: pointer;
+      }
+
+      .modal-compra-cerrar:hover {
+        background: rgba(255, 255, 255, 0.35);
+      }
+
+      .modal-compra-contenido {
+        padding: 25px 28px;
+        overflow-y: auto;
+      }
+
+      .modal-compra-subtitulo {
+        font-size: 15px;
+        margin: 0 0 15px;
+        color: #B01F33;
+      }
+
+      .modal-compra-datos {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin-bottom: 22px;
+      }
+
+      .modal-compra-dato {
+        background: #fbf7f7;
+        border: 1px solid #eee5f0;
+        padding: 13px;
+        border-radius: 11px;
+        min-width: 0;
+      }
+
+      .modal-compra-dato span {
+        display: block;
+        font-size: 11px;
+        color: #b58989;
+        margin-bottom: 6px;
+      }
+
+      .modal-compra-dato strong {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+
+      .modal-compra-tabla-contenedor {
+        overflow-x: auto;
+        border: 1px solid #eee8ef;
+        border-radius: 11px;
+      }
+
+      .modal-compra-tabla {
+        width: 100%;
+        min-width: 530px;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+
+      .modal-compra-tabla th {
+        background: #fbf7f7;
+        color: #222;
+        padding: 13px 12px;
+        text-align: left;
+      }
+
+      .modal-compra-tabla td {
+        padding: 13px 12px;
+        border-top: 1px solid #eee8ef;
+      }
+
+      .modal-compra-tabla .numerico {
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .modal-compra-total {
+        margin-top: 22px;
+        padding: 18px;
+        border-radius: 12px;
+        background: #f7cece;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .modal-compra-total span {
+        color: #784747;
+        font-weight: 600;
+        font-size: 14px;
+      }
+
+      .modal-compra-total strong {
+        font-size: 23px;
+        color: #784747;
+      }
+
+      .modal-compra-pie {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 20px;
+      }
+
+      .modal-compra-boton {
+        background: #861427;
+        color: white;
+        border: 2px solid #861427;
+        border-radius: 9px;
+        padding: 11px 25px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .modal-compra-boton:hover {
+        background: white;
+        color: #861427;
+      }
+
+      @media (max-width: 550px) {
+        .modal-compra-encabezado,
+        .modal-compra-contenido {
+          padding: 20px;
+        }
+
+        .modal-compra-datos {
+          grid-template-columns: 1fr;
+        }
+
+        .modal-compra-total strong {
+          font-size: 19px;
+        }
+      }
+    `;
+    document.head.appendChild(estilo);
   }
 
+  const filasProductos = (lineas || []).map((l) => `
+    <tr>
+      <td>${escaparHTML(l.codigo || '—')}</td>
+      <td>${escaparHTML(l.nombre)}</td>
+      <td class="numerico">${Number(l.cantidad)}</td>
+      <td class="numerico">${dinero(l.costo_unitario)}</td>
+      <td class="numerico">${dinero(l.importe)}</td>
+    </tr>
+  `).join('');
+
+  const folioMostrar = compra.folio_texto || `C-${String(compra.folio || '').padStart(4, '0')}`;
+  const totalPiezas = Number(compra.articulos || 0);
+
+  const modal = document.createElement('dialog');
+  modal.className = 'modal-compra';
+  modal.setAttribute('aria-labelledby', 'titulo-modal-compra');
+
+  modal.innerHTML = `
+    <div class="modal-compra-tarjeta">
+      <header class="modal-compra-encabezado">
+        <div>
+          <h2 id="titulo-modal-compra">Detalle de compra</h2>
+          <h2>${escaparHTML(folioMostrar)}</h2>
+        </div>
+        <button type="button" class="modal-compra-cerrar" data-cerrar aria-label="Cerrar ventana">
+          &times;
+        </button>
+      </header>
+      <div class="modal-compra-contenido">
+        <h3 class="modal-compra-subtitulo">Información general</h3>
+        <div class="modal-compra-datos">
+          <div class="modal-compra-dato">
+            <span>Proveedor</span>
+            <strong>${escaparHTML(compra.proveedor || '—')}</strong>
+          </div>
+          <div class="modal-compra-dato">
+            <span>Fecha y hora</span>
+            <strong>${escaparHTML(compra.fecha_hora || '—')}</strong>
+          </div>
+          <div class="modal-compra-dato">
+            <span>Responsable</span>
+            <strong>${escaparHTML(compra.responsable || '—')}</strong>
+          </div>
+          <div class="modal-compra-dato">
+            <span>Artículos comprados</span>
+            <strong>${totalPiezas}</strong>
+          </div>
+        </div>
+
+        <h3 class="modal-compra-subtitulo">Productos comprados</h3>
+        <div class="modal-compra-tabla-contenedor">
+          <table class="modal-compra-tabla">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Producto</th>
+                <th class="numerico">Cantidad</th>
+                <th class="numerico">Costo unitario</th>
+                <th class="numerico">Importe</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filasProductos || `
+                <tr>
+                  <td colspan="5">No hay productos registrados en esta compra.</td>
+                </tr>
+              `}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="modal-compra-total">
+          <span>Total de la compra · ${totalPiezas} piezas</span>
+          <strong>${dinero(compra.total)}</strong>
+        </div>
+
+        <div class="modal-compra-pie">
+          <button type="button" class="modal-compra-boton" data-cerrar>Cerrar</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const cerrarModal = () => {
+    if (modal.open) modal.close();
+  };
+
+  modal.querySelectorAll('[data-cerrar]').forEach((boton) => {
+    boton.addEventListener('click', cerrarModal);
+  });
+
+  modal.addEventListener('click', (evento) => {
+    if (evento.target === modal) cerrarModal();
+  });
+
+  modal.addEventListener('close', () => {
+    modal.remove();
+  }, { once: true });
+
+  modal.showModal();
+}
+
+async function abrirDetalleCompra(compraResumen) {
+  if (cargandoDetalle) return;
+  cargandoDetalle = true;
+  quitarMensaje();
+
   try {
-    const respuesta = await fetch('/api/compras/' + folio);
+    const respuesta = await fetch('/api/compras/' + encodeURIComponent(compraResumen.folio));
     const datos = await respuesta.json();
     if (!datos.ok) {
-      mostrarMensaje(datos.mensaje);
+      mostrarMensaje(datos.mensaje || 'No se pudo cargar el detalle de la compra.');
       return;
     }
-    // Por si se hizo clic dos veces seguidas mientras llegaba la respuesta
-    if (fila.nextElementSibling && fila.nextElementSibling.classList.contains('fila_detalle')) return;
-    fila.after(filaDetalle(datos));
-    enlace.textContent = 'Ocultar detalle';
+
+    const compraCompleta = {
+      ...compraResumen,
+      ...(datos.compra || {})
+    };
+    mostrarDetalleModal(compraCompleta, datos.lineas || []);
   } catch (e) {
     mostrarMensaje('No se pudo cargar el detalle de la compra.');
+  } finally {
+    cargandoDetalle = false;
   }
 }
 
@@ -165,7 +550,7 @@ function filaCompra(c) {
   enlace.href = '#';
   enlace.addEventListener('click', (evento) => {
     evento.preventDefault();
-    alternarDetalle(fila, enlace, c.folio);
+    abrirDetalleCompra(c);
   });
   const celdaAcciones = crear('td', 'col_acciones');
   celdaAcciones.appendChild(enlace);
@@ -193,7 +578,6 @@ function mostrarMensajeTabla(texto) {
 }
 
 // paginacion
-
 function botonPagina(texto, destino, etiqueta, deshabilitado) {
   const enlace = crear('a', 'pag_boton', texto);
   enlace.href = '#';
@@ -223,7 +607,6 @@ function dibujarPaginacion(pagina, totalPaginas) {
   paginacion.appendChild(botonPagina('›', pagina + 1, 'Pagina siguiente', pagina === totalPaginas));
 }
 
-
 async function cargarCompras() {
   quitarMensaje();
   try {
@@ -236,7 +619,7 @@ async function cargarCompras() {
       return;
     }
 
-    paginaActual = datos.pagina; 
+    paginaActual = datos.pagina;
     totalRegistradas.textContent = datos.total;
     totalComprado.textContent = formatoNumero(datos.total_comprado);
 
@@ -258,11 +641,13 @@ async function cargarCompras() {
 
 formFiltros.addEventListener('submit', (evento) => {
   evento.preventDefault();
+  if (!validarFiltrosSeleccionados()) return;
   paginaActual = 1;
   cargarCompras();
 });
 
 formFiltros.addEventListener('reset', () => {
+  quitarMensaje();
   paginaActual = 1;
   setTimeout(cargarCompras, 0); // en el evento reset los campos todavia no se han limpiado
 });
