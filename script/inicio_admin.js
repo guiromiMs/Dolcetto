@@ -9,6 +9,37 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
     const tbodyMovimientos = document.getElementById("cuerpo_movimientos");
     const tbodyInvBajo = document.getElementById("cuerpo_inv_bajo");
 
+    // Banner global arriba de las tarjetas para avisar si falla la conexión con SQLite
+    const bannerInicio = document.createElement("p");
+    bannerInicio.id = "msj_error_inicio";
+    bannerInicio.setAttribute("role", "alert");
+    bannerInicio.style.display = "none";
+    bannerInicio.style.margin = "0 0 1rem 0";
+    bannerInicio.style.padding = "0.75rem 1rem";
+    bannerInicio.style.borderRadius = "10px";
+    bannerInicio.style.fontSize = "0.9rem";
+    bannerInicio.style.fontWeight = "500";
+    bannerInicio.style.color = "#b42318";
+    bannerInicio.style.backgroundColor = "#fef3f2";
+    bannerInicio.style.border = "1px solid #fecdca";
+
+    const contenedorTarjetas = spanVentasHoy
+        ? spanVentasHoy.closest("section, .tarjetas_resumen, .resumen_inicio, .grid_tarjetas")
+        : null;
+    if (contenedorTarjetas && contenedorTarjetas.parentNode) {
+        contenedorTarjetas.parentNode.insertBefore(bannerInicio, contenedorTarjetas);
+    }
+
+    function mostrarErrorInicio(texto) {
+        bannerInicio.textContent = texto;
+        bannerInicio.style.display = "block";
+    }
+
+    function ocultarErrorInicio() {
+        bannerInicio.style.display = "none";
+        bannerInicio.textContent = "";
+    }
+
     //cuantas filas mostrar al inicio y a partir de cuantas piezas se considera stock bajo
     const LIMITE_MOVIMIENTOS_INICIAL = 5;
     const UMBRAL_STOCK_BAJO = 10;
@@ -175,6 +206,7 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                 throw new Error(datos.mensaje || "Error al consultar el servidor.");
             }
 
+            ocultarErrorInicio();
             //Dibuja los 4 números de las tarjetas superiores (ventas hoy, tickets, productos activos, alertas)
             renderizarIndicadores(datos.indicadores);
             //Guarda el arreglo de movimientos en la variable global (si viene vacío, usa [] para evitar errores)
@@ -185,6 +217,7 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
             renderizarInventarioBajo(datos.inventarioBajo || []);
         } catch (error) {
             console.error("Error al inicializar inicio_admin:", error);
+            mostrarErrorInicio("No se pudieron cargar los indicadores desde la base de datos. Verifica la conexión con el servidor.");
             // Pinta una fila de error en rojo dentro de la tabla de movimientos
             tbodyMovimientos.innerHTML = `
                 <tr>

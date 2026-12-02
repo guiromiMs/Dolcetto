@@ -17,6 +17,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = document.getElementById("cuerpo_ventas");
     const navPaginacion = document.getElementById("paginacion");
 
+    // Banner discreto arriba de la tabla para errores al abrir "Ver detalle"
+    const bannerVentas = document.createElement("p");
+    bannerVentas.className = "msj_error oculto";
+    bannerVentas.setAttribute("role", "alert");
+    bannerVentas.style.marginBottom = "0.75rem";
+    const tablaVentasEl = tbodyVentas.closest(".tabla_scroll, table");
+    if (tablaVentasEl && tablaVentasEl.parentNode) {
+        tablaVentasEl.parentNode.insertBefore(bannerVentas, tablaVentasEl);
+    }
+
+    function mostrarErrorVentas(texto) {
+        bannerVentas.textContent = String(texto || "").replace(/\.+$/, "");
+        bannerVentas.classList.remove("oculto");
+    }
+
+    function ocultarErrorVentas() {
+        bannerVentas.textContent = "";
+        bannerVentas.classList.add("oculto");
+    }
+
     let paginaActual = 1;
 
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
@@ -239,6 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 throw new Error(datos.mensaje || "Error al consultar ventas");
             }
 
+            ocultarErrorVentas();
             spanVentasRegistradas.textContent = Number(datos.resumen.ventasRegistradas || 0);
             spanTotalFacturado.textContent = formatoMoneda.format(
                 Number(datos.resumen.totalFacturado || 0)
@@ -556,26 +577,29 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function abrirDetalleVenta(folio) {
+        ocultarErrorVentas();
         try {
             const resp = await fetch(`/api/ventas/${encodeURIComponent(folio)}`);
             const datos = await resp.json();
             if (!resp.ok || !datos.ok) {
-                alert(datos.mensaje || "No se pudo obtener el detalle de la venta");
+                mostrarErrorVentas(datos.mensaje || "No se pudo obtener el detalle de la venta");
                 return;
             }
             mostrarDetalleModal(datos.venta);
         } catch (error) {
             console.error("Error al consultar detalle de venta:", error);
-            alert("Error de conexión al consultar el detalle de la venta");
+            mostrarErrorVentas("Error de conexión al consultar el detalle de la venta");
         }
     }
 
     formFiltros.addEventListener("submit", (e) => {
         e.preventDefault();
+        ocultarErrorVentas();
         consultarVentas(1);
     });
 
     btnLimpiar.addEventListener("click", () => {
+        ocultarErrorVentas();
         setTimeout(() => {
             if (window.location.search) {
                 window.history.replaceState({}, "", window.location.pathname);

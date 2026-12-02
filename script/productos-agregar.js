@@ -124,6 +124,8 @@ async function cargarDatosEdicion() {
   if (tituloFormulario) tituloFormulario.textContent = 'Editar producto';
   if (campoId) campoId.value = idEdicion;
   if (botonGuardar) botonGuardar.disabled = true;
+
+  let cargaExitosa = false;
   try {
     const respuesta = await fetch(`/api/productos/${encodeURIComponent(idEdicion)}`);
     const resultado = await respuesta.json();
@@ -144,10 +146,11 @@ async function cargarDatosEdicion() {
     if (p.tiene_imagen) {
       mostrarImagenUrl(`/api/productos/${p.id}/imagen?t=${Date.now()}`, p.nombre);
     }
+    cargaExitosa = true;
   } catch (e) {
     mostrarError({ mensaje: 'No se pudo conectar con el servidor para cargar el producto' });
   } finally {
-    if (botonGuardar) botonGuardar.disabled = false;
+    if (botonGuardar && cargaExitosa) botonGuardar.disabled = false;
   }
 }
 

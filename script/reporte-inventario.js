@@ -19,6 +19,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const cabeceraImpresion = document.querySelector('.cabecera_impresion');
   const pieImpresion = document.querySelector('.pie_impresion');
 
+  // Banner integrado en pantalla para errores de consulta, CSV o impresión
+  const bannerReporte = document.createElement('p');
+  bannerReporte.className = 'msj_error oculto';
+  bannerReporte.setAttribute('role', 'alert');
+  bannerReporte.style.marginBottom = '0.75rem';
+  const tablaContenedor = tbody?.closest('.tabla_scroll, table');
+  if (tablaContenedor && tablaContenedor.parentNode) {
+    tablaContenedor.parentNode.insertBefore(bannerReporte, tablaContenedor);
+  }
+
+  function mostrarErrorReporte(texto) {
+    bannerReporte.textContent = String(texto || '').replace(/\.+$/, '');
+    bannerReporte.classList.remove('oculto');
+  }
+
+  function ocultarErrorReporte() {
+    bannerReporte.textContent = '';
+    bannerReporte.classList.add('oculto');
+  }
+
   let paginaActual = 1;
 
   // Al cargar por primera vez, deja búsqueda vacía y estado en "Todos" ("")
@@ -99,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tbody.innerHTML = `
         <tr>
           <td colspan="5" style="text-align: center; padding: 1.25rem;">
-            No se encontraron productos con los filtros seleccionados.
+            No se encontraron productos con los filtros seleccionados
           </td>
         </tr>
       `;
@@ -157,10 +177,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await resp.json();
 
       if (!resp.ok || !data.ok) {
-        alert(data.mensaje || 'No se pudo cargar el reporte de inventario.');
+        mostrarErrorReporte(data.mensaje || 'No se pudo cargar el reporte de inventario');
         return;
       }
 
+      ocultarErrorReporte();
       if (elActivos) elActivos.textContent = fmtEntero(data.resumen.productos_activos);
       if (notaCatalogo) {
         notaCatalogo.textContent = `${fmtEntero(data.resumen.total_catalogo)} productos en catálogo (${fmtEntero(data.resumen.productos_listados)} listados)`;
@@ -173,13 +194,23 @@ document.addEventListener('DOMContentLoaded', () => {
       renderizarPaginacion(data);
     } catch (err) {
       console.error('Error al cargar inventario:', err);
-      alert('Error de conexión al consultar el inventario.');
+      mostrarErrorReporte('Error de conexión al consultar el inventario');
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; padding: 1.25rem; color: #b42318;">
+              No se pudo cargar el inventario desde la base de datos
+            </td>
+          </tr>
+        `;
+      }
     }
   }
 
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      ocultarErrorReporte();
       cargarInventario(1);
     });
   }
@@ -188,6 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnLimpiar.addEventListener('click', () => {
       if (inpBusqueda) inpBusqueda.value = '';
       if (selEstado) selEstado.value = '';
+      ocultarErrorReporte();
       cargarInventario(1);
     });
   }
@@ -206,11 +238,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnCsv) {
     btnCsv.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/inventario/csv?${construirParams()}`);
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({}));
-          alert(err.mensaje || 'No se pudo exportar el CSV de inventario.');
+          mostrarErrorReporte(err.mensaje || 'No se pudo exportar el CSV de inventario');
           return;
         }
 
@@ -229,19 +262,20 @@ document.addEventListener('DOMContentLoaded', () => {
         URL.revokeObjectURL(url);
       } catch (err) {
         console.error('Error al descargar CSV de inventario:', err);
-        alert('Error de conexión al descargar el CSV.');
+        mostrarErrorReporte('Error de conexión al descargar el CSV');
       }
     });
   }
 
   if (btnImprimir) {
     btnImprimir.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/inventario?${construirParams({ todas: 1 })}`);
         const data = await resp.json();
 
         if (!resp.ok || !data.ok) {
-          alert(data.mensaje || 'No se pudo preparar el inventario para imprimir.');
+          mostrarErrorReporte(data.mensaje || 'No se pudo preparar el inventario para imprimir');
           return;
         }
 
@@ -251,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cargarInventario(paginaActual);
       } catch (err) {
         console.error('Error al imprimir inventario:', err);
-        alert('Error de conexión al preparar la impresión');
+        mostrarErrorReporte('Error de conexión al preparar la impresión');
       }
     });
   }

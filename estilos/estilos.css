@@ -2384,11 +2384,13 @@ img {
 @media print {
   @page {
     size: letter;
-    margin: 7px;
+    margin: 0;
   }
 
   body {
     display: block;
+    margin: 0;
+    padding: 12mm;
     background: white;
     color: #000;
     print-color-adjust: exact;
@@ -2432,6 +2434,14 @@ img {
     overflow: visible;
   }
 
+  .tabla thead {
+    display: table-header-group;
+  }
+
+  .tabla tr {
+    break-inside: avoid;
+  }
+
   .tabla th,
   .tabla td {
     padding: 8px;
@@ -2449,6 +2459,7 @@ img {
 
   .pie_impresion {
     margin-top: 32px;
+    break-inside: avoid;
   }
 }
 
