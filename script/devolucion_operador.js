@@ -9,6 +9,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = seccionesPaso1[1].querySelector("tbody");
     const contenedorPaginacion = seccionesPaso1[1].querySelector(".dol_paginacion");
 
+    // Limpiar de inmediato cualquier fila estática del HTML
+    tbodyVentas.innerHTML = "";
+
     // Agregar botón "Limpiar" junto a "Buscar venta"
     const btnLimpiarBusqueda = document.createElement("button");
     btnLimpiarBusqueda.type = "button";
@@ -76,13 +79,13 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
     main.appendChild(contenedorPaso2);
 
-    // Banner superior visible en Paso 1 (arriba de la tabla de ventas)
+    // Banner de alertas en Paso 1
     const bannerPaso1 = document.createElement("p");
     bannerPaso1.id = "msj_paso1_dev";
     bannerPaso1.className = "msj_error oculto";
     bannerPaso1.setAttribute("role", "alert");
     bannerPaso1.style.marginBottom = "0.75rem";
-    const tablaPaso1 = seccionesPaso1[1].querySelector(".tabla_scroll, table");
+    const tablaPaso1 = seccionesPaso1[1].querySelector(".tabla-caja, .tabla_scroll, table");
     if (tablaPaso1) {
         seccionesPaso1[1].insertBefore(bannerPaso1, tablaPaso1);
     } else {
@@ -120,10 +123,10 @@ document.addEventListener("DOMContentLoaded", () => {
             elemento.style.borderRadius = "10px";
         } else {
             elemento.style.color = "#b42318";
-            elemento.style.backgroundColor = "";
-            elemento.style.border = "";
-            elemento.style.padding = "";
-            elemento.style.borderRadius = "";
+            elemento.style.backgroundColor = "#fef3f2";
+            elemento.style.border = "1px solid #fecdca";
+            elemento.style.padding = "0.65rem 1rem";
+            elemento.style.borderRadius = "10px";
         }
         elemento.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -364,6 +367,17 @@ document.addEventListener("DOMContentLoaded", () => {
     formBuscar.addEventListener("submit", (e) => {
         e.preventDefault();
         ocultarMensaje(bannerPaso1);
+
+        if (!inputFolio.value.trim() && !inputFecha.value) {
+            mostrarMensajeEnPantalla(
+                bannerPaso1,
+                "Escribe un folio o selecciona una fecha para buscar.",
+                "error"
+            );
+            inputFolio.focus();
+            return;
+        }
+
         cargarVentas(1);
     });
 
@@ -523,7 +537,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // Deja disponible el comprobante para el módulo de impresión
             window.ultimaDevolucionDolcetto = datos.devolucion;
             window.dispatchEvent(
                 new CustomEvent("dolcetto:devolucion-completada", { detail: datos.devolucion })
@@ -558,5 +571,7 @@ document.addEventListener("DOMContentLoaded", () => {
     mostrarPaso(1);
     cargarVentas(1);
 
-    window.addEventListener("focus", () => { if (contenedorPaso2.style.display === "none") cargarVentas(paginaActual); }); /* AGREGUE NUEVO GABRIELA */
+    window.addEventListener("focus", () => {
+        if (contenedorPaso2.style.display === "none") cargarVentas(paginaActual);
+    });
 });

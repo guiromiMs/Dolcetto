@@ -39,7 +39,7 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
 
   const fechaTexto = String(fecha || '').trim();
   if (fechaTexto) {
-    condiciones.push('substr(v.fecha_hora, 1, 10) = ?');
+    condiciones.push('date(v.fecha_hora) = date(?)');
     parametros.push(fechaTexto);
   }
 
@@ -48,8 +48,8 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
   const totalRow = db
     .prepare(
       `SELECT COUNT(*) AS total
-       FROM VENTAS v
-       ${whereSQL}`
+      FROM VENTAS v
+      ${whereSQL}`
     )
     .get(...parametros);
 
@@ -62,15 +62,15 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
   const filas = db
     .prepare(
       `SELECT
-         v.folio,
-         v.fecha_hora,
-         u.usuario AS cajero,
-         v.total
-       FROM VENTAS v
-       JOIN USUARIOS u ON u.id = v.usuario_id
-       ${whereSQL}
-       ORDER BY v.folio DESC
-       LIMIT ? OFFSET ?`
+        v.folio,
+        v.fecha_hora,
+        u.usuario AS cajero,
+        v.total
+      FROM VENTAS v
+      JOIN USUARIOS u ON u.id = v.usuario_id
+      ${whereSQL}
+      ORDER BY v.folio DESC
+      LIMIT ? OFFSET ?`
     )
     .all(...parametros, tamPagina, offset);
 
@@ -94,7 +94,7 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
 }
 
 /**
-  Obtiene el encabezado de una venta y sus productos con calculo de piezas ya devueltas
+ * Obtiene el encabezado de una venta y sus productos con cálculo de piezas ya devueltas.
  */
 function obtenerDetalleVentaDevolucion(folioInput) {
   const limpio = String(folioInput || '').trim().replace(/^v-?/i, '');
@@ -107,15 +107,15 @@ function obtenerDetalleVentaDevolucion(folioInput) {
   const venta = db
     .prepare(
       `SELECT
-         v.folio,
-         v.fecha_hora,
-         u.usuario AS cajero,
-         v.subtotal,
-         v.iva,
-         v.total
-       FROM VENTAS v
-       JOIN USUARIOS u ON u.id = v.usuario_id
-       WHERE v.folio = ?`
+        v.folio,
+        v.fecha_hora,
+        u.usuario AS cajero,
+        v.subtotal,
+        v.iva,
+        v.total
+      FROM VENTAS v
+      JOIN USUARIOS u ON u.id = v.usuario_id
+      WHERE v.folio = ?`
     )
     .get(folio);
 
@@ -126,26 +126,26 @@ function obtenerDetalleVentaDevolucion(folioInput) {
   const productos = db
     .prepare(
       `SELECT
-         dv.producto_id,
-         p.codigo_consulta,
-         p.nombre,
-         SUM(dv.cantidad) AS vendido,
-         dv.precio_unitario,
-         COALESCE(
-           (
-             SELECT SUM(dd.cantidad)
-             FROM DETALLE_DEVOLUCIONES dd
-             JOIN DEVOLUCIONES d ON d.folio = dd.devolucion_folio
-             WHERE d.venta_folio = dv.venta_folio
-               AND dd.producto_id = dv.producto_id
-           ),
-           0
-         ) AS ya_devuelto
-       FROM DETALLE_VENTAS dv
-       JOIN PRODUCTOS p ON p.id = dv.producto_id
-       WHERE dv.venta_folio = ?
-       GROUP BY dv.producto_id, p.codigo_consulta, p.nombre, dv.precio_unitario
-       ORDER BY MIN(dv.id) ASC`
+        dv.producto_id,
+        p.codigo_consulta,
+        p.nombre,
+        SUM(dv.cantidad) AS vendido,
+        dv.precio_unitario,
+        COALESCE(
+          (
+            SELECT SUM(dd.cantidad)
+            FROM DETALLE_DEVOLUCIONES dd
+            JOIN DEVOLUCIONES d ON d.folio = dd.devolucion_folio
+            WHERE d.venta_folio = dv.venta_folio
+              AND dd.producto_id = dv.producto_id
+          ),
+          0
+        ) AS ya_devuelto
+      FROM DETALLE_VENTAS dv
+      JOIN PRODUCTOS p ON p.id = dv.producto_id
+      WHERE dv.venta_folio = ?
+      GROUP BY dv.producto_id, p.codigo_consulta, p.nombre, dv.precio_unitario
+      ORDER BY MIN(dv.id) ASC`
     )
     .all(folio);
 

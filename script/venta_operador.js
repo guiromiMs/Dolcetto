@@ -181,8 +181,8 @@ document.addEventListener("DOMContentLoaded", () => {
             spanIva.textContent = "$0.00";
             strongTotal.textContent = "$0.00";
             btnPagar.textContent = "Pagar $0.00";
-            btnPagar.disabled = true;
-            btnVaciar.disabled = true;
+            btnPagar.disabled = false;
+            btnVaciar.disabled = false;
             return;
         }
 
@@ -374,7 +374,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Vaciar carrito
     btnVaciar.addEventListener("click", () => {
-        if (carrito.length === 0) return;
+        if (carrito.length === 0) {
+            mostrarAvisoVenta("No hay productos en la venta actual para vaciar.", "error");
+            inputCodigo.focus();
+            return;
+        }
         carrito = [];
         actualizarContadorVisual(0);
         ocultarAvisoVenta();
@@ -384,7 +388,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Cobrar y guardar venta en SQLite
     btnPagar.addEventListener("click", async () => {
-        if (carrito.length === 0) return;
+        if (carrito.length === 0) {
+            mostrarAvisoVenta("Seleccione al menos un producto para realizar la venta.", "error");
+            inputCodigo.focus();
+            return;
+        }
 
         const usuarioSesion = obtenerUsuarioSesion();
         if (!usuarioSesion || !usuarioSesion.id) {
