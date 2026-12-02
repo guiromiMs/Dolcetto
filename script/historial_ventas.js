@@ -34,6 +34,16 @@ document.addEventListener("DOMContentLoaded", () => {
         return "chip_bajo";
     }
 
+    function escaparHTML(valor) {
+        return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[caracter]));
+    }
+
     // Marca el checkbox al escribir, pero NO lo desmarca si se borra el texto
     inputFolio.addEventListener("input", () => {
         if (inputFolio.value.trim() !== "") {
@@ -132,7 +142,7 @@ document.addEventListener("DOMContentLoaded", () => {
             tbodyVentas.innerHTML = `
                 <tr>
                     <td colspan="7" style="text-align: center; padding: 1.5rem;">
-                        No se encontraron ventas con los filtros seleccionados.
+                        No se encontraron ventas con los filtros seleccionados
                     </td>
                 </tr>
             `;
@@ -226,7 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "Error al consultar ventas.");
+                throw new Error(datos.mensaje || "Error al consultar ventas");
             }
 
             spanVentasRegistradas.textContent = Number(datos.resumen.ventasRegistradas || 0);
@@ -241,10 +251,322 @@ document.addEventListener("DOMContentLoaded", () => {
             tbodyVentas.innerHTML = `
                 <tr>
                     <td colspan="7" style="text-align: center; padding: 1.5rem; color: #b42318;">
-                        No se pudo cargar el historial de ventas desde la base de datos.
+                        No se pudo cargar el historial de ventas desde la base de datos
                     </td>
                 </tr>
             `;
+        }
+    }
+
+    function mostrarDetalleModal(venta) {
+        if (!document.getElementById("estilos-modal-venta")) {
+            const estilo = document.createElement("style");
+            estilo.id = "estilos-modal-venta";
+            estilo.textContent = `
+                .modal-venta {
+                    width: min(760px, calc(100% - 28px));
+                    max-width: 760px;
+                    max-height: 88vh;
+                    padding: 0;
+                    border: none;
+                    border-radius: 20px;
+                    background: transparent;
+                    overflow: visible;
+                    margin: auto;
+                }
+                .modal-venta::backdrop {
+                    background: rgba(30, 20, 35, 0.62);
+                    backdrop-filter: blur(3px);
+                }
+                .modal-venta-tarjeta {
+                    background: #fff;
+                    border-radius: 20px;
+                    overflow: hidden;
+                    max-height: 88vh;
+                    display: flex;
+                    flex-direction: column;
+                    font-family: Inter, Arial, sans-serif;
+                    color: #333;
+                    box-shadow: 0 18px 55px rgba(0, 0, 0, 0.20);
+                }
+                .modal-venta-encabezado {
+                    background: linear-gradient(135deg, #f1aa99, #F2D1C9);
+                    color: #1f1414;
+                    padding: 25px 28px;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: flex-start;
+                    gap: 15px;
+                }
+                .modal-venta-encabezado h2 {
+                    font-size: 23px;
+                    margin: 4px 0;
+                }
+                .modal-venta-cerrar {
+                    border: none;
+                    border-radius: 50%;
+                    width: 36px;
+                    height: 36px;
+                    flex-shrink: 0;
+                    background: rgba(134, 20, 39, 0.18);
+                    color: #861427;
+                    font-size: 24px;
+                    cursor: pointer;
+                }
+                .modal-venta-cerrar:hover {
+                    background: rgba(255, 255, 255, 0.55);
+                }
+                .modal-venta-contenido {
+                    padding: 25px 28px;
+                    overflow-y: auto;
+                }
+                .modal-venta-subtitulo {
+                    font-size: 15px;
+                    margin: 0 0 15px;
+                    color: #B01F33;
+                }
+                .modal-venta-datos {
+                    display: grid;
+                    grid-template-columns: repeat(2, 1fr);
+                    gap: 15px;
+                    margin-bottom: 22px;
+                }
+                .modal-venta-dato {
+                    background: #fbf7f7;
+                    border: 1px solid #eee5f0;
+                    padding: 13px;
+                    border-radius: 11px;
+                    min-width: 0;
+                }
+                .modal-venta-dato span {
+                    display: block;
+                    font-size: 11px;
+                    color: #9e7676;
+                    margin-bottom: 6px;
+                }
+                .modal-venta-dato strong {
+                    font-size: 14px;
+                    overflow-wrap: anywhere;
+                }
+                .modal-venta-tabla-contenedor {
+                    overflow-x: auto;
+                    border: 1px solid #eee8ef;
+                    border-radius: 11px;
+                }
+                .modal-venta-tabla {
+                    width: 100%;
+                    min-width: 530px;
+                    border-collapse: collapse;
+                    font-size: 12px;
+                }
+                .modal-venta-tabla th {
+                    background: #fbf7f7;
+                    color: #222;
+                    padding: 13px 12px;
+                    text-align: left;
+                }
+                .modal-venta-tabla td {
+                    padding: 13px 12px;
+                    border-top: 1px solid #eee8ef;
+                }
+                .modal-venta-tabla .numerico {
+                    text-align: right;
+                    white-space: nowrap;
+                }
+                .modal-venta-resumen {
+                    margin-top: 20px;
+                    padding: 16px 18px;
+                    border-radius: 12px;
+                    background: #fbf7f7;
+                    border: 1px solid #eee5f0;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    font-size: 13px;
+                }
+                .modal-venta-fila-resumen {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                }
+                .modal-venta-total {
+                    margin-top: 6px;
+                    padding-top: 10px;
+                    border-top: 1px solid #e4d5d5;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    color: #861427;
+                }
+                .modal-venta-total span {
+                    font-weight: 600;
+                    font-size: 15px;
+                }
+                .modal-venta-total strong {
+                    font-size: 22px;
+                }
+                .modal-venta-pie {
+                    display: flex;
+                    justify-content: flex-end;
+                    margin-top: 20px;
+                }
+                .modal-venta-boton {
+                    background: #861427;
+                    color: white;
+                    border: 2px solid #861427;
+                    border-radius: 9px;
+                    padding: 11px 25px;
+                    font-weight: 600;
+                    cursor: pointer;
+                }
+                .modal-venta-boton:hover {
+                    background: white;
+                    color: #861427;
+                }
+                @media (max-width: 550px) {
+                    .modal-venta-encabezado,
+                    .modal-venta-contenido {
+                        padding: 20px;
+                    }
+                    .modal-venta-datos {
+                        grid-template-columns: 1fr;
+                    }
+                }
+            `;
+            document.head.appendChild(estilo);
+        }
+
+        const filasProductos = (venta.items || []).map((item) => `
+            <tr>
+                <td>${escaparHTML(item.codigo_consulta || "—")}</td>
+                <td>${escaparHTML(item.nombre)}</td>
+                <td class="numerico">${Number(item.cantidad)}</td>
+                <td class="numerico">$${formatoMoneda.format(Number(item.precio_unitario || 0))}</td>
+                <td class="numerico">$${formatoMoneda.format(Number(item.importe || 0))}</td>
+            </tr>
+        `).join("");
+
+        const filaDevuelto = Number(venta.total_devuelto || 0) > 0
+            ? `
+                <div class="modal-venta-fila-resumen" style="color: #b42318;">
+                    <span>Monto devuelto</span>
+                    <strong>−$${formatoMoneda.format(Number(venta.total_devuelto))}</strong>
+                </div>
+              `
+            : "";
+
+        const modal = document.createElement("dialog");
+        modal.className = "modal-venta";
+        modal.setAttribute("aria-labelledby", "titulo-modal-venta");
+
+        modal.innerHTML = `
+            <div class="modal-venta-tarjeta">
+                <header class="modal-venta-encabezado">
+                    <div>
+                        <h2 id="titulo-modal-venta">Detalle de venta</h2>
+                        <h2>${escaparHTML(venta.folioFormateado)}</h2>
+                    </div>
+                    <button type="button" class="modal-venta-cerrar" data-cerrar aria-label="Cerrar ventana">&times;</button>
+                </header>
+                <div class="modal-venta-contenido">
+                    <h3 class="modal-venta-subtitulo">Información general</h3>
+                    <div class="modal-venta-datos">
+                        <div class="modal-venta-dato">
+                            <span>Fecha y hora</span>
+                            <strong>${escaparHTML(venta.fecha_hora)}</strong>
+                        </div>
+                        <div class="modal-venta-dato">
+                            <span>Cajero</span>
+                            <strong>${escaparHTML(venta.cajero)}</strong>
+                        </div>
+                        <div class="modal-venta-dato">
+                            <span>Estado</span>
+                            <strong>${escaparHTML(venta.estado)}</strong>
+                        </div>
+                        <div class="modal-venta-dato">
+                            <span>Artículos vendidos</span>
+                            <strong>${Number(venta.unidades || 0)}</strong>
+                        </div>
+                    </div>
+
+                    <h3 class="modal-venta-subtitulo">Productos vendidos</h3>
+                    <div class="modal-venta-tabla-contenedor">
+                        <table class="modal-venta-tabla">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Producto</th>
+                                    <th class="numerico">Cantidad</th>
+                                    <th class="numerico">Precio</th>
+                                    <th class="numerico">Importe</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${filasProductos || `
+                                    <tr>
+                                        <td colspan="5">No hay productos registrados en esta venta</td>
+                                    </tr>
+                                `}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="modal-venta-resumen">
+                        <div class="modal-venta-fila-resumen">
+                            <span>Subtotal</span>
+                            <strong>$${formatoMoneda.format(Number(venta.subtotal || 0))}</strong>
+                        </div>
+                        <div class="modal-venta-fila-resumen">
+                            <span>IVA (16%)</span>
+                            <strong>$${formatoMoneda.format(Number(venta.iva || 0))}</strong>
+                        </div>
+                        ${filaDevuelto}
+                        <div class="modal-venta-total">
+                            <span>Total cobrado</span>
+                            <strong>$${formatoMoneda.format(Number(venta.total || 0))}</strong>
+                        </div>
+                    </div>
+
+                    <div class="modal-venta-pie">
+                        <button type="button" class="modal-venta-boton" data-cerrar>Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(modal);
+
+        const cerrarModal = () => {
+            if (modal.open) modal.close();
+        };
+
+        modal.querySelectorAll("[data-cerrar]").forEach((boton) => {
+            boton.addEventListener("click", cerrarModal);
+        });
+
+        modal.addEventListener("click", (evento) => {
+            if (evento.target === modal) cerrarModal();
+        });
+
+        modal.addEventListener("close", () => {
+            modal.remove();
+        }, { once: true });
+
+        modal.showModal();
+    }
+
+    async function abrirDetalleVenta(folio) {
+        try {
+            const resp = await fetch(`/api/ventas/${encodeURIComponent(folio)}`);
+            const datos = await resp.json();
+            if (!resp.ok || !datos.ok) {
+                alert(datos.mensaje || "No se pudo obtener el detalle de la venta");
+                return;
+            }
+            mostrarDetalleModal(datos.venta);
+        } catch (error) {
+            console.error("Error al consultar detalle de venta:", error);
+            alert("Error de conexión al consultar el detalle de la venta");
         }
     }
 
@@ -262,10 +584,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 0);
     });
 
-    // enlaces listos de Ver detalle y Reimprimir para que la giros agregue la lógica
     tbodyVentas.addEventListener("click", (e) => {
-        const enlace = e.target.closest(".btn_ver_detalle, .btn_reimprimir");
-        if (enlace) {
+        const btnDetalle = e.target.closest(".btn_ver_detalle");
+        if (btnDetalle) {
+            e.preventDefault();
+            abrirDetalleVenta(btnDetalle.dataset.folio);
+            return;
+        }
+
+        // .btn_reimprimir queda libre para el módulo de impresión de ticket
+        const btnReimprimir = e.target.closest(".btn_reimprimir");
+        if (btnReimprimir) {
             e.preventDefault();
         }
     });
@@ -285,5 +614,5 @@ document.addEventListener("DOMContentLoaded", () => {
 
     inicializarHistorialVentas();
 
-    window.addEventListener("focus", () => consultarVentas(paginaActual)); /* AGREGUÉ NUEVO GABRIELA */
+    window.addEventListener("focus", () => consultarVentas(paginaActual));
 });

@@ -6,7 +6,7 @@ const { crearProducto, obtenerImagen, listarProductos, obtenerProductoPorId, act
 const compras = require('./compras');
 //AGREGUÉ, GABRIELA TODO ESTE CONST
 const { obtenerResumenInicio } = require('./inicio_bdd');
-const { listarCajerosVentas, listarVentas } = require('./historial_ventas_bdd');
+const { listarCajerosVentas, listarVentas,obtenerDetalleVenta } = require('./historial_ventas_bdd');
 const { listarUsuarios } = require('./usuarios_bdd');
 const { listarProductosParaVenta, buscarProductoPorCodigo, registrarVenta } = require('./venta_operador_bdd');
 const { buscarVentasParaDevolucion, obtenerDetalleVentaDevolucion, registrarDevolucion } = require('./devolucion_operador_bdd');
@@ -44,7 +44,7 @@ app.get('/api/productos', (req, res) => {
     res.json(listarProductos(req.query));
   } catch (e) {
     console.error('Error al listar productos:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar los productos.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar los productos' });
   }
 });
 
@@ -53,12 +53,12 @@ app.get('/api/productos/:id', (req, res) => {
   try {
     const producto = obtenerProductoPorId(req.params.id);
     if (!producto) {
-      return res.status(404).json({ ok: false, mensaje: 'Producto no encontrado.' });
+      return res.status(404).json({ ok: false, mensaje: 'Producto no encontrado' });
     }
     res.json({ ok: true, producto });
   } catch (e) {
     console.error('Error al obtener el producto:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al obtener el producto.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al obtener el producto' });
   }
 });
 
@@ -80,7 +80,7 @@ app.post('/api/productos', (req, res) => {
       res.status(resultado.ok ? 201 : 400).json(resultado);
     } catch (e) {
       console.error('Error al guardar el producto:', e);
-      res.status(500).json({ ok: false, mensaje: 'Error interno al guardar el producto.' });
+      res.status(500).json({ ok: false, mensaje: 'Error interno al guardar el producto' });
     }
   });
 });
@@ -100,7 +100,7 @@ app.put('/api/productos/:id', (req, res) => {
       res.status(resultado.ok ? 200 : 400).json(resultado);
     } catch (e) {
       console.error('Error al actualizar el producto:', e);
-      res.status(500).json({ ok: false, mensaje: 'Error interno al actualizar el producto.' });
+      res.status(500).json({ ok: false, mensaje: 'Error interno al actualizar el producto' });
     }
   });
 });
@@ -110,6 +110,7 @@ app.get('/api/productos/:id/imagen', (req, res) => {
   const fila = obtenerImagen(Number(req.params.id));
   if (!fila || !fila.imagen) return res.status(404).send('Sin imagen');
   res.setHeader('Content-Type', fila.imagen_mime || 'image/jpeg');
+  res.setHeader('Cache-Control', 'public, max-age=300');
   res.send(fila.imagen);
 });
 // Resumen general para inicio_admin
@@ -127,7 +128,7 @@ app.get('/api/ventas/cajeros', (req, res) => {
     res.json({ ok: true, cajeros: listarCajerosVentas() });
   } catch (e) {
     console.error('Error al listar cajeros:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los cajeros.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los cajeros' });
   }
 });
 
@@ -137,7 +138,17 @@ app.get('/api/ventas', (req, res) => {
     res.json(listarVentas(req.query));
   } catch (e) {
     console.error('Error al listar ventas:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar las ventas.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar las ventas' });
+  }
+});
+// Detalle de una venta por folio
+app.get('/api/ventas/:folio', (req, res) => {
+  try {
+    const resultado = obtenerDetalleVenta(req.params.folio);
+    res.status(resultado.ok ? 200 : 404).json(resultado);
+  } catch (e) {
+    console.error('Error al obtener detalle de venta:', e);
+    res.status(500).json({ ok: false, mensaje: 'No se pudo obtener el detalle de la venta' });
   }
 });
 // Gestion de usuarios conectado a usuarios_bdd
@@ -146,7 +157,7 @@ app.get('/api/usuarios', (req, res) => {
     res.json({ ok: true, usuarios: listarUsuarios() });
   } catch (e) {
     console.error('Error al listar usuarios:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar los usuarios.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar los usuarios' });
   }
 });
 
@@ -156,7 +167,7 @@ app.post('/api/usuarios', (req, res) => {
     res.status(resultado.ok ? 201 : 400).json(resultado);
   } catch (e) {
     console.error('Error al crear usuario:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al guardar el usuario.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al guardar el usuario' });
   }
 });
 
@@ -166,7 +177,7 @@ app.put('/api/usuarios/:id', (req, res) => {
     res.status(resultado.ok ? 200 : 400).json(resultado);
   } catch (e) {
     console.error('Error al actualizar usuario:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al actualizar el usuario.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al actualizar el usuario' });
   }
 });
 
@@ -176,7 +187,7 @@ app.delete('/api/usuarios/:id', (req, res) => {
     res.status(resultado.ok ? 200 : 400).json(resultado);
   } catch (e) {
     console.error('Error al eliminar usuario:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al eliminar el usuario.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al eliminar el usuario' });
   }
 });
 
@@ -186,7 +197,7 @@ app.get('/api/venta-operador/productos', (req, res) => {
     res.json({ ok: true, productos: listarProductosParaVenta(req.query.q) });
   } catch (e) {
     console.error('Error al listar productos para venta:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los productos.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los productos' });
   }
 });
 
@@ -194,12 +205,12 @@ app.get('/api/venta-operador/codigo/:codigo', (req, res) => {
   try {
     const producto = buscarProductoPorCodigo(req.params.codigo);
     if (!producto) {
-      return res.status(404).json({ ok: false, mensaje: 'Código no encontrado o producto inactivo.' });
+      return res.status(404).json({ ok: false, mensaje: 'Código no encontrado o producto inactivo' });
     }
     res.json({ ok: true, producto });
   } catch (e) {
     console.error('Error al buscar código:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error al consultar el código.' });
+    res.status(500).json({ ok: false, mensaje: 'Error al consultar el código' });
   }
 });
 
@@ -209,7 +220,7 @@ app.post('/api/venta-operador/cobrar', (req, res) => {
     res.status(resultado.ok ? 201 : 400).json(resultado);
   } catch (e) {
     console.error('Error al registrar venta:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la venta.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la venta' });
   }
 });
 
@@ -219,7 +230,7 @@ app.get('/api/devoluciones/ventas', (req, res) => {
     res.json(buscarVentasParaDevolucion(req.query));
   } catch (e) {
     console.error('Error al buscar ventas para devolucion:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar las ventas.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar las ventas' });
   }
 });
 
@@ -229,7 +240,7 @@ app.get('/api/devoluciones/venta/:folio', (req, res) => {
     res.status(resultado.ok ? 200 : 404).json(resultado);
   } catch (e) {
     console.error('Error al obtener detalle de venta:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudo obtener el detalle de la venta.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudo obtener el detalle de la venta' });
   }
 });
 
@@ -239,7 +250,7 @@ app.post('/api/devoluciones', (req, res) => {
     res.status(resultado.ok ? 201 : 400).json(resultado);
   } catch (e) {
     console.error('Error al registrar devolucion:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la devolucion.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la devolucion' });
   }
 });
 
@@ -256,7 +267,7 @@ app.get('/api/devoluciones/historial', (req, res) => {
     );
     res.status(500).json({
       ok: false,
-      mensaje: 'No se pudo consultar el historial de devoluciones.'
+      mensaje: 'No se pudo consultar el historial de devoluciones'
     });
   }
 });
@@ -275,7 +286,7 @@ app.get('/api/devoluciones/historial/:folio', (req, res) => {
     );
     res.status(500).json({
       ok: false,
-      mensaje: 'No se pudo obtener el detalle de la devolución.'
+      mensaje: 'No se pudo obtener el detalle de la devolución'
     });
   }
 });
@@ -288,7 +299,7 @@ app.get('/api/compras/siguiente-folio', (req, res) => {
     res.json(compras.siguienteFolio());
   } catch (e) {
     console.error('Error al calcular el folio:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudo calcular el folio.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudo calcular el folio' });
   }
 });
 
@@ -299,7 +310,7 @@ app.get('/api/compras/producto', (req, res) => {
     res.status(resultado.ok ? 200 : resultado.status).json(resultado);
   } catch (e) {
     console.error('Error al buscar el producto:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al buscar el producto.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al buscar el producto' });
   }
 });
 
@@ -309,7 +320,7 @@ app.get('/api/compras/productos', (req, res) => {
     res.json(compras.buscarProductos(req.query.busqueda));
   } catch (e) {
     console.error('Error al buscar productos:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al buscar productos.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al buscar productos' });
   }
 });
 
@@ -320,7 +331,7 @@ app.post('/api/compras', (req, res) => {
     res.status(resultado.ok ? 201 : resultado.status).json(resultado);
   } catch (e) {
     console.error('Error al registrar la compra:', e);
-    res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la compra.' });
+    res.status(500).json({ ok: false, mensaje: 'Error interno al registrar la compra' });
   }
 });
 // Listar compras con filtros y paginacion para el historial
@@ -330,7 +341,7 @@ app.get('/api/compras', (req, res) => {
     res.status(resultado.ok ? 200 : resultado.status || 400).json(resultado);
   } catch (e) {
     console.error('Error al listar compras:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar las compras.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron consultar las compras' });
   }
 });
 
@@ -340,7 +351,7 @@ app.get('/api/compras/proveedores', (req, res) => {
     res.json(compras.listarProveedores());
   } catch (e) {
     console.error('Error al listar proveedores:', e);
-    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los proveedores.' });
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar los proveedores' });
   }
 });
 

@@ -1,9 +1,9 @@
 const db = require('./db/conexion');
 
-const TASA_IVA = 0; // Cambia a 0.16 si deseas aplicar 16% de IVA en lugar de 0%
+const TASA_IVA = 0.16; // El precio de catálogo ya incluye 16% de IVA
 
 /**
- * Lista los productos activos para mostrarlos en la rejilla de venta_operador.html.
+- Lista los productos activos para mostrarlos en la rejilla de venta_operador.html.
  */
 function listarProductosParaVenta(busqueda = '') {
   const texto = String(busqueda || '').trim();
@@ -50,7 +50,7 @@ function listarProductosParaVenta(busqueda = '') {
 }
 
 /**
- * Busca un producto activo por código exacto (ideal para lector de código de barras / QR).
+- Busca un producto activo por código exacto (ideal para lector de código de barras / QR).
  */
 function buscarProductoPorCodigo(codigo) {
   const codigoLimpio = String(codigo || '').trim();
@@ -84,8 +84,8 @@ function buscarProductoPorCodigo(codigo) {
 }
 
 /**
- * Registra la venta en VENTAS, guarda cada renglón en DETALLE_VENTAS
- * y descuenta el inventario en PRODUCTOS de forma atómica.
+- Registra la venta en VENTAS, guarda cada renglón en DETALLE_VENTAS
+- y descuenta el inventario en PRODUCTOS de forma atómica.
  */
 function registrarVenta({ usuarioId, items }) {
   const idOperador = Number(usuarioId);
@@ -122,7 +122,7 @@ function registrarVenta({ usuarioId, items }) {
     );
 
     const renglonesValidados = [];
-    let subtotal = 0;
+    let total = 0;
 
     for (const [prodId, cantidadSolicitada] of mapaItems.entries()) {
       const prod = stmtProducto.get(prodId);
@@ -137,7 +137,7 @@ function registrarVenta({ usuarioId, items }) {
 
       const precioUnitario = Number(prod.precio);
       const importe = Number((precioUnitario * cantidadSolicitada).toFixed(2));
-      subtotal = Number((subtotal + importe).toFixed(2));
+      total = Number((total + importe).toFixed(2));
 
       renglonesValidados.push({
         producto_id: prod.id,
@@ -149,8 +149,8 @@ function registrarVenta({ usuarioId, items }) {
       });
     }
 
-    const iva = Number((subtotal * TASA_IVA).toFixed(2));
-    const total = Number((subtotal + iva).toFixed(2));
+    const subtotal = Number((total / (1 + TASA_IVA)).toFixed(2));
+    const iva = Number((total - subtotal).toFixed(2));
 
     // 1. Insertar encabezado en VENTAS
     const infoVenta = db
@@ -207,8 +207,4 @@ function registrarVenta({ usuarioId, items }) {
   }
 }
 
-module.exports = {
-  listarProductosParaVenta,
-  buscarProductoPorCodigo,
-  registrarVenta
-};
+module.exports = { listarProductosParaVenta, buscarProductoPorCodigo, registrarVenta};

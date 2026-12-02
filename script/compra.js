@@ -77,6 +77,12 @@ function mostrarMensaje(texto, tipo) {
 function quitarMensaje() {
   mensaje.remove();
 }
+
+// Quita el mensaje de error en cuanto el usuario escribe el proveedor
+campoProveedor.addEventListener('input', () => {
+  if (campoProveedor.value.trim() !== '') quitarMensaje();
+});
+
 // El folio lo asigna la base de datos: aquí solo se muestra y NO se puede escribir
 campoFolio.readOnly = true;
 campoFolio.placeholder = '';
@@ -172,7 +178,9 @@ function crearFila(linea) {
 }
 function dibujarTabla() {
   cuerpo.innerHTML = '';
-  if (lineas.length === 0) {
+  const sinProductos = lineas.length === 0;
+
+  if (sinProductos) {
     const fila = document.createElement('tr');
     const celda = crear('td', '', 'Agrega productos con el lector de códigos o buscándolos por nombre');
     celda.colSpan = 5;
@@ -181,6 +189,12 @@ function dibujarTabla() {
   } else {
     lineas.forEach((l) => cuerpo.appendChild(crearFila(l)));
   }
+
+  // El botón Confirmar compra solo se habilita cuando hay al menos un producto en la tabla
+  botonConfirmar.disabled = sinProductos;
+  botonConfirmar.style.opacity = sinProductos ? '0.55' : '1';
+  botonConfirmar.style.cursor = sinProductos ? 'not-allowed' : 'pointer';
+
   actualizarTotal();
 }
 // Agrega el producto con cantidad 1, o suma 1 si ya estaba en la compra
@@ -298,25 +312,25 @@ campoNombre.addEventListener('input', () => {
 
 // confirma compra
 botonConfirmar.addEventListener('click', async () => {
-  if (guardando) return;
+  if (guardando || lineas.length === 0) return;
   quitarMensaje();
 
   if (!usuario) {
-    mostrarMensaje('Tu sesión no es válida. Vuelve a iniciar sesión.');
+    mostrarMensaje('Tu sesión no es válida. Vuelve a iniciar sesión');
     return;
   }
   if (!campoProveedor.value.trim()) {
-    mostrarMensaje('Ingresa el proveedor.');
+    mostrarMensaje('Ingresa el proveedor');
     campoProveedor.focus();
     return;
   }
   if (lineas.length === 0) {
-    mostrarMensaje('Agrega al menos un producto a la compra.');
+    mostrarMensaje('Agrega al menos un producto a la compra');
     return;
   }
   const sinCosto = lineas.find((l) => !(aNumero(l.costo) > 0));
   if (sinCosto) {
-    mostrarMensaje('Ingresa el costo unitario de "' + sinCosto.nombre + '".');
+    mostrarMensaje('Ingresa el costo unitario de "' + sinCosto.nombre + '"');
     const campo = document.getElementById('costo_' + sinCosto.id);
     if (campo) campo.focus();
     return;
@@ -362,9 +376,30 @@ botonConfirmar.addEventListener('click', async () => {
     mostrarMensaje('No se pudo conectar con el servidor. La compra no se registró');
   } finally {
     guardando = false;
-    botonConfirmar.disabled = false;
+    botonConfirmar.disabled = lineas.length === 0;
   }
 });
+// Precarga el producto si se llega desde una alerta de inventario bajo
+async function precargarProductoDesdeUrl() {
+  const paramsUrl = new URLSearchParams(window.location.search);
+  const codigoUrl = (paramsUrl.get('codigo') || '').trim();
+  if (!codigoUrl) return;
+
+  try {
+    const respuesta = await fetch('/api/compras/producto?' + new URLSearchParams({ codigo: codigoUrl }));
+    const datos = await respuesta.json();
+    if (datos.ok && datos.producto) {
+      agregarProducto(datos.producto);
+    } else if (datos.mensaje) {
+      mostrarMensaje(datos.mensaje);
+    }
+  } catch (e) {
+    mostrarMensaje('No se pudo cargar el producto seleccionado desde inventario bajo');
+  } finally {
+    window.history.replaceState({}, '', window.location.pathname);
+  }
+}
 
 dibujarTabla();
 cargarFolio();
+precargarProductoDesdeUrl();

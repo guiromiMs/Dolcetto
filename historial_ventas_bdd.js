@@ -146,8 +146,86 @@ function listarVentas(filtros = {}) {
     totalPaginas
   };
 }
+//ver detalles
+function obtenerDetalleVenta(folioInput) {
+  const limpio = String(folioInput || '').trim().replace(/^v-?/i, '');
+  const folio = Number.parseInt(limpio, 10);
 
+  if (!Number.isInteger(folio) || folio <= 0) {
+    return { ok: false, mensaje: 'Folio de venta no válido.' };
+  }
+
+  const venta = db
+    .prepare(
+      `SELECT
+         v.folio,
+         v.fecha_hora,
+         u.nombre_completo AS cajero,
+         u.usuario AS usuario_cajero,
+         v.subtotal,
+         v.iva,
+         v.total,
+         COALESCE((SELECT SUM(dev.total_devuelto) FROM DEVOLUCIONES dev WHERE dev.venta_folio = v.folio), 0) AS total_devuelto
+       FROM VENTAS v
+       INNER JOIN USUARIOS u ON u.id = v.usuario_id
+       WHERE v.folio = ?`
+    )
+    .get(folio);
+
+  if (!venta) {
+    return { ok: false, mensaje: 'No se encontró la venta solicitada.' };
+  }
+
+  const items = db
+    .prepare(
+      `SELECT
+         dv.producto_id,
+         p.codigo_consulta,
+         p.nombre,
+         dv.cantidad,
+         dv.precio_unitario,
+         dv.importe
+       FROM DETALLE_VENTAS dv
+       INNER JOIN PRODUCTOS p ON p.id = dv.producto_id
+       WHERE dv.venta_folio = ?
+       ORDER BY dv.id ASC`
+    )
+    .all(folio)
+    .map((item) => ({
+      producto_id: Number(item.producto_id),
+      codigo_consulta: item.codigo_consulta,
+      nombre: item.nombre,
+      cantidad: Number(item.cantidad || 0),
+      precio_unitario: Number(item.precio_unitario || 0),
+      importe: Number(item.importe || 0)
+    }));
+
+  const totalVenta = Number(venta.total || 0);
+  const totalDevuelto = Number(venta.total_devuelto || 0);
+  let estado = 'Completada';
+  if (totalDevuelto > 0 && totalDevuelto >= totalVenta) {
+    estado = 'Devuelta';
+  } else if (totalDevuelto > 0) {
+    estado = 'Dev. parcial';
+  }
+
+  return {
+    ok: true,
+    venta: {
+      folio: Number(venta.folio),
+      folioFormateado: `V-${String(venta.folio).padStart(4, '0')}`,
+      fecha_hora: venta.fecha_hora,
+      cajero: venta.cajero,
+      usuario_cajero: venta.usuario_cajero,
+      subtotal: Number(venta.subtotal || 0),
+      iva: Number(venta.iva || 0),
+      total: totalVenta,
+      total_devuelto: totalDevuelto,
+      estado,
+      unidades: items.reduce((acc, it) => acc + it.cantidad, 0),
+      items
+    }
+  };
+}
 module.exports = {
-  listarCajerosVentas,
-  listarVentas
-};
+  listarCajerosVentas,listarVentas,obtenerDetalleVenta};

@@ -48,7 +48,7 @@ function agregarFiltroFolio(folioInput, condiciones, parametros) {
 
   const patron = `%${texto.toUpperCase()}%`;
 
-  condiciones.push("(UPPER(printf('D-%06d', d.folio)) LIKE ? OR UPPER(printf('V-%04d', d.venta_folio)) LIKE ?)");
+  condiciones.push("(UPPER(printf('D-%04d', d.folio)) LIKE ? OR UPPER(printf('V-%04d', d.venta_folio)) LIKE ?)");
   parametros.push(patron, patron);
 }
 
@@ -173,7 +173,7 @@ function listarDevoluciones({
   const devoluciones = filas.map((fila) => ({
     folio: Number(fila.folio),
     folioFormateado:
-      `D-${String(fila.folio).padStart(6, '0')}`,
+      `D-${String(fila.folio).padStart(4, '0')}`,
     fecha_hora: fila.fecha_hora,
     venta_folio: Number(fila.venta_folio),
     ventaFolioFormateado:
@@ -272,7 +272,7 @@ function obtenerDetalleDevolucion(folioInput) {
     devolucion: {
       folio: Number(devolucion.folio),
       folioFormateado:
-        `D-${String(devolucion.folio).padStart(6, '0')}`,
+        `D-${String(devolucion.folio).padStart(4, '0')}`,
       fecha_hora: devolucion.fecha_hora,
       venta_folio: Number(devolucion.venta_folio),
       ventaFolioFormateado:

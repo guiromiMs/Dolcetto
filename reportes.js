@@ -383,13 +383,13 @@ function armarFiltrosCompras(filtros = {}) {
   const final = String(filtros.fecha_final || '').trim();
 
   if (inicial && !esFechaValida(inicial)) {
-    return error('La fecha inicial no es válida.', 'fecha_inicial');
+    return error('La fecha inicial no es válida ', 'fecha_inicial');
   }
   if (final && !esFechaValida(final)) {
-    return error('La fecha final no es válida.', 'fecha_final');
+    return error('La fecha final no es válida ', 'fecha_final');
   }
   if (inicial && final && inicial > final) {
-    return error('La fecha inicial no puede ser posterior a la fecha final.', 'fecha_inicial');
+    return error('La fecha inicial no puede ser posterior a la fecha final ', 'fecha_inicial');
   }
 
   if (inicial) {
