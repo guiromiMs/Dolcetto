@@ -26,12 +26,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 <td>${u.usuario}</td>
                 <td>••••••••</td>
                 <td class="col-acciones">
-                  <div class="usuarios-acciones">
+                <div class="usuarios-acciones">
                     <button type="button" class="btn-tabla-editar" title="Editar">
                         <img src="imagenes/lapiz.png" alt="Editar" class="icono_btn">
                     </button>
                     <button type="button" class="btn-tabla-eliminar">Eliminar</button>
-                  </div>
+                </div>
                 </td>
             `;
             tbodyUsuarios.appendChild(tr);

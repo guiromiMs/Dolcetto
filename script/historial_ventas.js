@@ -19,6 +19,94 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let paginaActual = 1;
 
+    // Crea el contenedor visual de alerta dentro de la tarjeta de filtros con el diseño de Dolcetto
+    const alertaFiltro = document.createElement("div");
+    alertaFiltro.id = "alerta_filtro_ventas";
+    alertaFiltro.setAttribute("role", "alert");
+    alertaFiltro.style.cssText = `
+        display: none;
+        align-items: center;
+        gap: 0.65rem;
+        margin-top: 1rem;
+        padding: 0.75rem 1rem;
+        border-radius: 12px;
+        background: #fdf2f2;
+        border: 1px solid #f5c2c7;
+        color: #861427;
+        font-size: 0.92rem;
+        font-weight: 500;
+    `;
+    formFiltros.insertAdjacentElement("afterend", alertaFiltro);
+
+    function mostrarMensajeFiltro(mensaje) {
+        alertaFiltro.innerHTML = `
+            <span style="
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: #861427;
+                color: #fff;
+                font-weight: 700;
+                font-size: 0.8rem;
+                flex-shrink: 0;
+            ">!</span>
+            <span>${escaparHTML(mensaje)}</span>
+        `;
+        alertaFiltro.style.display = "flex";
+    }
+
+    function ocultarMensajeFiltro() {
+        alertaFiltro.style.display = "none";
+        alertaFiltro.innerHTML = "";
+    }
+
+    function validarFiltrosSeleccionados() {
+        ocultarMensajeFiltro();
+
+        if (!chkFolio.checked && !chkFecha.checked && !chkCajero.checked) {
+            mostrarMensajeFiltro("Seleccione un tipo de filtro.");
+            chkFolio.focus();
+            return false;
+        }
+
+        if (chkFolio.checked && inputFolio.value.trim() === "") {
+            mostrarMensajeFiltro("Escriba un número de folio para realizar la búsqueda.");
+            inputFolio.focus();
+            return false;
+        }
+
+        if (chkFecha.checked) {
+            const tieneInicio = Boolean(inputFechaInicial.value);
+            const tieneFinal = Boolean(inputFechaFinal.value);
+
+            if (!tieneInicio && !tieneFinal) {
+                mostrarMensajeFiltro("Ingrese fecha de inicio y fecha final.");
+                inputFechaInicial.focus();
+                return false;
+            }
+            if (!tieneInicio) {
+                mostrarMensajeFiltro("Ingrese fecha de inicio.");
+                inputFechaInicial.focus();
+                return false;
+            }
+            if (!tieneFinal) {
+                mostrarMensajeFiltro("Ingrese fecha final.");
+                inputFechaFinal.focus();
+                return false;
+            }
+            if (inputFechaInicial.value > inputFechaFinal.value) {
+                mostrarMensajeFiltro("La fecha de inicio no puede ser mayor que la fecha final.");
+                inputFechaInicial.focus();
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
@@ -44,8 +132,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }[caracter]));
     }
 
-    // Marca el checkbox al escribir, pero NO lo desmarca si se borra el texto
+    // Marca el checkbox al escribir y oculta alertas previas
     inputFolio.addEventListener("input", () => {
+        ocultarMensajeFiltro();
         if (inputFolio.value.trim() !== "") {
             chkFolio.checked = true;
         }
@@ -53,6 +142,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     [inputFechaInicial, inputFechaFinal].forEach((campoFecha) => {
         campoFecha.addEventListener("change", () => {
+            ocultarMensajeFiltro();
             if (inputFechaInicial.value || inputFechaFinal.value) {
                 chkFecha.checked = true;
             }
@@ -60,12 +150,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     selCajero.addEventListener("change", () => {
-        if (selCajero.value !== "") {
-            chkCajero.checked = true;
-        }
+        ocultarMensajeFiltro();
+        chkCajero.checked = true;
     });
 
     chkFolio.addEventListener("change", () => {
+        ocultarMensajeFiltro();
         if (chkFolio.checked) {
             inputFolio.focus();
         } else {
@@ -74,14 +164,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     chkFecha.addEventListener("change", () => {
+        ocultarMensajeFiltro();
         if (!chkFecha.checked) {
             inputFechaInicial.value = "";
             inputFechaFinal.value = "";
+        } else {
+            inputFechaInicial.focus();
         }
     });
 
     chkCajero.addEventListener("change", () => {
-        if (!chkCajero.checked) selCajero.value = "";
+        ocultarMensajeFiltro();
+        if (!chkCajero.checked) {
+            selCajero.value = "";
+        } else {
+            selCajero.focus();
+        }
     });
 
     async function cargarCajeros() {
@@ -452,7 +550,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span>Monto devuelto</span>
                     <strong>−$${formatoMoneda.format(Number(venta.total_devuelto))}</strong>
                 </div>
-              `
+            `
             : "";
 
         const modal = document.createElement("dialog");
@@ -572,10 +670,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     formFiltros.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (!validarFiltrosSeleccionados()) return;
         consultarVentas(1);
     });
 
     btnLimpiar.addEventListener("click", () => {
+        ocultarMensajeFiltro();
         setTimeout(() => {
             if (window.location.search) {
                 window.history.replaceState({}, "", window.location.pathname);
