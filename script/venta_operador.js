@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
     panelVenta.insertBefore(listaCarrito, resumenMontos);
 
     let catalogoProductos = [];
-    let carrito = []; // [{ id, codigo_consulta, nombre, precio, stockMax, cantidad }]
+    let carrito = []; 
     let cantidadSelector = 0;
     let timerBusqueda = null;
     let timerBanner = null;
@@ -112,7 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!producto) return;
 
         if (producto.cantidad <= 0) {
-            mostrarAvisoVenta(`El producto "${producto.nombre}" no tiene existencias disponibles.`, "error");
+            mostrarAvisoVenta(`El producto "${producto.nombre}" no tiene existencias disponibles`, "error");
             return;
         }
 
@@ -122,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (nuevaCantidadTotal > producto.cantidad) {
             mostrarAvisoVenta(
-                `Stock insuficiente para "${producto.nombre}". Solo hay ${producto.cantidad} disponibles.`,
+                `Stock insuficiente para "${producto.nombre}". Solo hay ${producto.cantidad} disponibles`,
                 "error"
             );
             return;
@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
             notaVenta.style.display = "";
 
             spanSubtotal.textContent = "$0.00";
-            spanIvaEtiqueta.textContent = "IVA (0) %";
+            spanIvaEtiqueta.textContent = "IVA (16%)";
             spanIva.textContent = "$0.00";
             strongTotal.textContent = "$0.00";
             btnPagar.textContent = "Pagar $0.00";
@@ -191,11 +191,11 @@ document.addEventListener("DOMContentLoaded", () => {
         listaCarrito.style.display = "flex";
         listaCarrito.innerHTML = "";
 
-        let subtotal = 0;
+        let total = 0;
 
         carrito.forEach((item) => {
             const importe = Number((item.precio * item.cantidad).toFixed(2));
-            subtotal = Number((subtotal + importe).toFixed(2));
+            total = Number((total + importe).toFixed(2));
 
             const fila = document.createElement("div");
             fila.style.display = "flex";
@@ -225,12 +225,12 @@ document.addEventListener("DOMContentLoaded", () => {
             listaCarrito.appendChild(fila);
         });
 
-        const iva = 0;
-        const total = Number((subtotal + iva).toFixed(2));
+        const subtotal = Number((total / 1.16).toFixed(2));
+        const iva = Number((total - subtotal).toFixed(2));
         const totalTexto = `$${formatoMoneda.format(total)}`;
 
         spanSubtotal.textContent = `$${formatoMoneda.format(subtotal)}`;
-        spanIvaEtiqueta.textContent = "IVA (0) %";
+        spanIvaEtiqueta.textContent = "IVA (16%)";
         spanIva.textContent = `$${formatoMoneda.format(iva)}`;
         strongTotal.textContent = totalTexto;
         btnPagar.textContent = `Pagar ${totalTexto}`;
@@ -305,7 +305,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "Error al cargar catálogo.");
+                throw new Error(datos.mensaje || "Error al cargar catálogo");
             }
 
             catalogoProductos = datos.productos || [];
@@ -314,7 +314,7 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error("Error al cargar productos:", error);
             rejillaProductos.innerHTML = `
                 <p style="grid-column: 1 / -1; text-align: center; padding: 1.5rem; color: #b42318;">
-                    No se pudieron cargar los productos desde la base de datos.
+                    No se pudieron cargar los productos desde la base de datos
                 </p>
             `;
         }
@@ -348,7 +348,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (!resp.ok || !datos.ok) {
                 mostrarAvisoVenta(
-                    datos.mensaje || `No se encontró el código "${codigoEscaneado}".`,
+                    datos.mensaje || `No se encontró el código "${codigoEscaneado}"`,
                     "error"
                 );
                 inputCodigo.focus();
@@ -358,7 +358,7 @@ document.addEventListener("DOMContentLoaded", () => {
             agregarProductoAlCarrito(datos.producto, cant);
         } catch (error) {
             console.error("Error al escanear código:", error);
-            mostrarAvisoVenta("No se pudo consultar el código escaneado.", "error");
+            mostrarAvisoVenta("No se pudo consultar el código escaneado", "error");
         } finally {
             inputCodigo.focus();
         }
@@ -389,7 +389,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const usuarioSesion = obtenerUsuarioSesion();
         if (!usuarioSesion || !usuarioSesion.id) {
             mostrarAvisoVenta(
-                "No se detectó la sesión del operador. Inicia sesión nuevamente.",
+                "No se detectó la sesión del operador. Inicia sesión nuevamente",
                 "error"
             );
             setTimeout(() => window.location.replace("index.html"), 1200);
@@ -417,7 +417,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                mostrarAvisoVenta(datos.mensaje || "No se pudo registrar la venta.", "error");
+                mostrarAvisoVenta(datos.mensaje || "No se pudo registrar la venta", "error");
                 renderizarCarrito();
                 return;
             }
@@ -436,13 +436,13 @@ document.addEventListener("DOMContentLoaded", () => {
             mostrarAvisoVenta(
                 `Venta ${datos.venta.folioFormateado} registrada por $${formatoMoneda.format(
                     datos.venta.total
-                )}.`,
+                )}`,
                 "ok"
             );
             inputCodigo.focus();
         } catch (error) {
             console.error("Error al cobrar venta:", error);
-            mostrarAvisoVenta("Error de conexión al intentar registrar la venta.", "error");
+            mostrarAvisoVenta("Error de conexión al intentar registrar la venta", "error");
             renderizarCarrito();
         }
     });
@@ -453,5 +453,5 @@ document.addEventListener("DOMContentLoaded", () => {
         inputCodigo.focus();
     });
 
-    window.addEventListener("focus", () => cargarProductos(inputBuscarNombre.value.trim())); /* AGREGUE NUEVO GABRIELA */
+    window.addEventListener("focus", () => cargarProductos(inputBuscarNombre.value.trim()));
 });

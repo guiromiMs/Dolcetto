@@ -8,7 +8,7 @@ function error(mensaje, campo, status) {
   return { ok: false, mensaje, campo: campo || null, status: status || 400 };
 }
 function formatoFolio(folio) {
-  return 'C-' + String(folio).padStart(6, '0');
+  return 'C-' + String(folio).padStart(4, '0');
 }
 
 function escaparLike(texto) {
