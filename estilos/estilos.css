@@ -23,11 +23,20 @@
 }
 
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   margin: 0; /* Quita el margen que el navegador agrega por defecto */
   background: var(--fondo);
   color: var(--texto);
   font-family: var(--fuente_texto);
   font-size: 14px;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
 }
 
 h1,
@@ -75,9 +84,9 @@ select {
   display: flex; /* Junta logo, menú y cuenta, con espacio para que puedan acomodarse */
   flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-  min-height: 88px;
-  padding: 16px 32px;
+  gap: 16px;
+  min-height: 64px;
+  padding: 6px 32px;
   background: var(--rosa);
   position: sticky;
   top: 0;
@@ -85,8 +94,8 @@ select {
 
 .logo {
   display: block;
-  width: 132px;
-  height: 52px;
+  width: 104px;
+  height: 40px;
   object-fit: contain; /* Conserva el logo completo sin estirarlo */
 }
 
@@ -100,8 +109,19 @@ select {
   gap: 6px;
 }
 
+.btn_menu {
+  display: none;
+}
+
+.panel_menu {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+}
+
 .menu_opcion {
-  padding: 10px 13px;
+  padding: 7px 14px;
   border-radius: 24px;
   background: var(--rojo);
   color: white;
@@ -125,12 +145,76 @@ select {
 }
 
 .chip_usuario {
-  padding: 9px 12px;
+  padding: 6px 12px;
   border: 1px solid var(--borde_campo);
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.encabezado .boton_sec {
+  min-height: 36px;
+}
+
+/* Ajusta el menu de administracion para tabletas horizontales */
+@media (min-width: 901px) and (max-width: 1280px) {
+  .menu {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .menu_opcion {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+}
+
+/* Pie común para administración y operación */
+.pie_pagina {
+  margin-top: 32px;
+  padding: 16px 32px;
+  background: var(--rosa);
+}
+
+.pie_contenido {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1366px;
+  margin: 0 auto;
+}
+
+.pie_marca {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 2;
+}
+
+.pie_logo {
+  height: 36px;
+  width: auto;
+  flex: none;
+}
+
+.pie_texto {
+  max-width: 380px;
+  color: var(--texto_suave);
+  font-size: 13px;
+  text-align: left;
+}
+
+.pie_derechos {
+  flex: 1;
+  color: var(--texto_suave);
+  font-size: 12px;
+  text-align: center;
+}
+
+.pie_extra {
+  flex: 1;
 }
 
 /* 4. Componentes que se reutilizan */
@@ -263,6 +347,8 @@ select {
 }
 
 .tabla_scroll {
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto; /* Si la tabla no cabe, se desliza dentro de su propia tarjeta */
 }
 
@@ -393,17 +479,20 @@ select {
   gap: 20px 32px;
 }
 
-/* Cada fila revela sus campos cuando se activa */
+/* La primera fila conserva la casilla y la etiqueta en su sitio */
 .fila_filtro {
   display: grid;
   grid-template-columns: 20px auto;
-  align-items: start;
+  grid-template-rows: 44px auto;
+  align-items: center;
   column-gap: 10px;
-  row-gap: 10px;
+  align-self: flex-start;
 }
 
 .campos_filtro {
   grid-column: 1 / -1;
+  align-self: start;
+  margin-bottom: 4px;
 }
 
 .chk_filtro {
@@ -424,7 +513,7 @@ select {
 
 .campos_filtro {
   display: none;
-  align-items: end;
+  align-items: flex-start;
   gap: 12px;
   min-width: 0;
 }
@@ -609,6 +698,7 @@ select {
 /* 10. COMPRA */
 .pestanas {
   display: flex; /* Coloca las opciones de compra una junto a la otra */
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 18px;
 }
@@ -916,10 +1006,10 @@ body.pagina-login {
 }
 
 .form_productos {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr auto;
-  align-items: end;
-  gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px 32px;
 }
 
 .form_productos .boton_prin {
@@ -1067,27 +1157,145 @@ body.pagina-login {
 
 /* Ajustes para tablet y celular */
 @media (max-width: 900px) {
-  .contenedor {
-    padding: 28px 24px 40px;
+  .contenedor,
+  .dol_contenedor {
+    padding: 24px 16px;
   }
 
   .encabezado {
+    position: relative;
+    flex-wrap: nowrap;
+    justify-content: space-between;
     padding: 12px 24px;
+  }
+
+  .btn_menu {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
+    padding: 11px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .btn_menu span {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--rojo);
+  }
+
+  .panel_menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--borde_campo);
+    background: var(--rosa);
+    box-shadow: 0 8px 16px rgba(74, 44, 42, 0.12);
+    z-index: 20;
+  }
+
+  .chk_menu:checked ~ .panel_menu {
+    display: flex;
+  }
+
+  .chk_menu:focus-visible + .btn_menu {
+    outline: 2px solid var(--rojo);
+  }
+
+  .panel_menu .menu {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .panel_menu .menu_opcion {
+    min-height: 44px;
+    padding: 12px;
+    font-size: 15px;
+    text-align: center;
+  }
+
+  .panel_menu .cuenta {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-left: 0;
+  }
+
+  .panel_menu .chip_usuario,
+  .panel_menu .boton_sec {
+    width: 100%;
+    min-height: 44px;
+    text-align: center;
+  }
+
+  .pie_contenido {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .pie_marca {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .pie_texto {
+    text-align: center;
   }
 
   .form_filtros {
     flex-direction: column;
     flex-wrap: nowrap;
-    align-items: stretch;
+    align-items: flex-start;
+  }
+
+  .form_reporte,
+  .form_busqueda,
+  .filtros_fechas .form_reporte {
+    grid-template-columns: 1fr;
   }
 
   .fila_filtro {
     width: 100%;
   }
 
+  .campos_filtro {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .campos_filtro .campo {
+    width: 100%;
+    max-width: none;
+  }
+
+  .botones_filtro {
+    display: flex;
+    width: 100%;
+  }
+
+  .botones_filtro button {
+    flex: 1;
+    min-width: 0;
+  }
+
   .tarjetas,
   .resumen,
-  .resumen_reportes {
+  .resumen_reportes,
+  .datos_venta {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1110,13 +1318,17 @@ body.pagina-login {
 
 @media (max-width: 600px) {
   .contenedor {
-    padding: 24px 16px 32px;
+    padding: 24px 16px;
+  }
+
+  .dol_contenedor {
+    padding: 24px 16px;
   }
 
   .encabezado {
     align-items: flex-start;
-    gap: 10px;
-    padding: 12px 16px;
+    gap: 16px;
+    padding: 6px 16px;
   }
 
   .menu {
@@ -1125,6 +1337,14 @@ body.pagina-login {
 
   .cuenta {
     margin-left: 0;
+  }
+
+  .pie_pagina {
+    padding: 16px;
+  }
+
+  .pestanas {
+    flex-wrap: wrap;
   }
 
   .form_productos,
@@ -1140,7 +1360,7 @@ body.pagina-login {
   }
 
   .fila_filtro {
-    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-columns: 20px auto;
   }
 
   .campos_filtro {
@@ -1167,10 +1387,59 @@ body.pagina-login {
     flex-direction: column;
   }
 
+  .acciones_cabecera > * {
+    width: 100%;
+  }
+
+  .botones_filtro {
+    display: flex;
+    width: 100%;
+  }
+
+  .botones_filtro button {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .form_reporte .boton_prin,
+  .form_busqueda .boton_prin {
+    width: 100%;
+  }
+
+  .acciones_total > *,
+  .acciones_form > * {
+    width: 100%;
+  }
+
+  .pestana,
+  .pag_boton,
+  .pag_actual,
+  .btn-pag,
+  button,
+  select {
+    min-height: 44px;
+  }
+
+  .pag_boton,
+  .pag_actual,
+  .btn-pag {
+    min-width: 44px;
+  }
+
+  .control_cantidad button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
   .acciones_total,
   .acciones_form {
     flex-wrap: wrap; /* Permite acomodar los botones cuando falta espacio */
   }
+}
+
+img {
+  max-width: 100%;
 }
 
 /* Ajustes propios de la devolución */
@@ -2115,10 +2384,13 @@ body.pagina-login {
 @media print {
   @page {
     size: letter;
-    margin: 7px;
+    margin: 0;
   }
 
   body {
+    display: block;
+    margin: 0;
+    padding: 12mm;
     background: white;
     color: #000;
     print-color-adjust: exact;
@@ -2126,12 +2398,19 @@ body.pagina-login {
   }
 
   .encabezado,
+  .chk_menu,
+  .btn_menu,
+  .panel_menu,
   .intro,
   .pestanas,
   .filtros,
   .acciones_cabecera,
   .pie_tabla,
   .paginacion {
+    display: none;
+  }
+
+  .pie_pagina {
     display: none;
   }
 
@@ -2155,6 +2434,14 @@ body.pagina-login {
     overflow: visible;
   }
 
+  .tabla thead {
+    display: table-header-group;
+  }
+
+  .tabla tr {
+    break-inside: avoid;
+  }
+
   .tabla th,
   .tabla td {
     padding: 8px;
@@ -2172,6 +2459,7 @@ body.pagina-login {
 
   .pie_impresion {
     margin-top: 32px;
+    break-inside: avoid;
   }
 }
 
@@ -2180,7 +2468,11 @@ body.pagina-login {
   display: flex;
   gap: 12px;
   margin-left: auto;
-  align-self: flex-end;
+  align-self: flex-start;
+}
+
+.botones_filtro button {
+  min-height: 44px;
 }
 
 @media (max-width: 600px) {
@@ -2212,5 +2504,34 @@ body.pagina-login {
 
   .resumen_compras {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Apila los campos de reportes y conserva las acciones en una fila */
+@media (max-width: 900px) {
+  .form_reporte,
+  .filtros_fechas .form_reporte,
+  .form_cierre {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+  }
+
+  .form_reporte .campo,
+  .form_reporte .nota_filtro {
+    grid-column: 1 / -1;
+  }
+
+  .form_reporte .boton_sec {
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .form_reporte .boton_prin {
+    grid-column: 2;
+    width: 100%;
+    min-width: 0;
   }
 }

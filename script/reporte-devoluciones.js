@@ -18,6 +18,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const cabeceraImpresion = document.querySelector('.cabecera_impresion');
   const pieImpresion = document.querySelector('.pie_impresion');
 
+  // Banner integrado en pantalla para errores de consulta, CSV o impresión
+  const bannerReporte = document.createElement('p');
+  bannerReporte.className = 'msj_error oculto';
+  bannerReporte.setAttribute('role', 'alert');
+  bannerReporte.style.marginBottom = '0.75rem';
+  const tablaContenedor = tbody?.closest('.tabla_scroll, table');
+  if (tablaContenedor && tablaContenedor.parentNode) {
+    tablaContenedor.parentNode.insertBefore(bannerReporte, tablaContenedor);
+  }
+
+  function mostrarErrorReporte(texto) {
+    bannerReporte.textContent = String(texto || '').replace(/\.+$/, '');
+    bannerReporte.classList.remove('oculto');
+  }
+
+  function ocultarErrorReporte() {
+    bannerReporte.textContent = '';
+    bannerReporte.classList.add('oculto');
+  }
+
   let paginaActual = 1;
 
   // Limpia fechas fijas de plantilla para mostrar todas las devoluciones por defecto al entrar
@@ -102,7 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tbody.innerHTML = `
         <tr>
           <td colspan="7" style="text-align: center; padding: 1.25rem;">
-            No se encontraron devoluciones en el rango seleccionado.
+            No se encontraron devoluciones en el rango seleccionado
           </td>
         </tr>
       `;
@@ -162,10 +182,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await resp.json();
 
       if (!resp.ok || !data.ok) {
-        alert(data.mensaje || 'No se pudo generar el reporte de devoluciones');
+        mostrarErrorReporte(data.mensaje || 'No se pudo generar el reporte de devoluciones');
         return;
       }
 
+      ocultarErrorReporte();
       if (elImporteAjustado) elImporteAjustado.textContent = fmtMoneda(data.resumen.importe_ajustado);
       if (elNumDevs) elNumDevs.textContent = fmtEntero(data.resumen.num_devs);
       if (elUnidadesDev) elUnidadesDev.textContent = fmtEntero(data.resumen.unidades_dev);
@@ -175,13 +196,23 @@ document.addEventListener('DOMContentLoaded', () => {
       renderizarPaginacion(data);
     } catch (err) {
       console.error('Error al cargar reporte de devoluciones:', err);
-      alert('Error de conexión al consultar el reporte de devoluciones');
+      mostrarErrorReporte('Error de conexión al consultar el reporte de devoluciones');
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 1.25rem; color: #b42318;">
+              No se pudo cargar el reporte de devoluciones desde la base de datos
+            </td>
+          </tr>
+        `;
+      }
     }
   }
 
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      ocultarErrorReporte();
       cargarDevoluciones(1);
     });
   }
@@ -190,6 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnLimpiar.addEventListener('click', () => {
       if (inpInicial) inpInicial.value = '';
       if (inpFinal) inpFinal.value = '';
+      ocultarErrorReporte();
       cargarDevoluciones(1);
     });
   }
@@ -206,11 +238,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (btnCsv) {
     btnCsv.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/devoluciones/csv?${construirParams()}`);
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({}));
-          alert(err.mensaje || 'No se pudo exportar el CSV de devoluciones');
+          mostrarErrorReporte(err.mensaje || 'No se pudo exportar el CSV de devoluciones');
           return;
         }
 
@@ -229,17 +262,18 @@ document.addEventListener('DOMContentLoaded', () => {
         URL.revokeObjectURL(url);
       } catch (err) {
         console.error('Error al descargar CSV de devoluciones:', err);
-        alert('Error de conexión al descargar el CSV');
+        mostrarErrorReporte('Error de conexión al descargar el CSV');
       }
     });
   }
   if (btnImprimir) {
     btnImprimir.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/devoluciones?${construirParams({ todas: 1 })}`);
         const data = await resp.json();
         if (!resp.ok || !data.ok) {
-          alert(data.mensaje || 'No se pudo preparar el reporte para imprimir');
+          mostrarErrorReporte(data.mensaje || 'No se pudo preparar el reporte para imprimir');
           return;
         }
         actualizarEncabezados(data);
@@ -248,7 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cargarDevoluciones(paginaActual);
       } catch (err) {
         console.error('Error al imprimir devoluciones:', err);
-        alert('Error de conexión al preparar la impresión');
+        mostrarErrorReporte('Error de conexión al preparar la impresión');
       }
     });
   }

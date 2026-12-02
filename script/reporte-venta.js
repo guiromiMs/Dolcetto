@@ -19,6 +19,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const cabeceraImpresion = document.querySelector('.cabecera_impresion');
   const pieImpresion = document.querySelector('.pie_impresion');
 
+  // Banner integrado en pantalla para errores de filtros, consulta, CSV o impresión
+  const bannerReporte = document.createElement('p');
+  bannerReporte.className = 'msj_error oculto';
+  bannerReporte.setAttribute('role', 'alert');
+  bannerReporte.style.marginBottom = '0.75rem';
+  const tablaContenedor = tbody?.closest('.tabla_scroll, table');
+  if (tablaContenedor && tablaContenedor.parentNode) {
+    tablaContenedor.parentNode.insertBefore(bannerReporte, tablaContenedor);
+  }
+
+  function mostrarErrorReporte(texto) {
+    bannerReporte.textContent = String(texto || '').replace(/\.+$/, '');
+    bannerReporte.classList.remove('oculto');
+  }
+
+  function ocultarErrorReporte() {
+    bannerReporte.textContent = '';
+    bannerReporte.classList.add('oculto');
+  }
+
   let paginaActual = 1;
 
   const fmtMoneda = (n) =>
@@ -99,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tbody.innerHTML = `
         <tr>
           <td colspan="6" style="text-align: center; padding: 1.25rem;">
-            No se encontraron ventas en el rango seleccionado.
+            No se encontraron ventas en el rango seleccionado
           </td>
         </tr>
       `;
@@ -156,7 +176,11 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const resp = await fetch('/api/reportes/ventas/cajeros');
       const data = await resp.json();
-      if (!resp.ok || !data.ok) return;
+      if (!resp.ok || !data.ok) {
+        selCajero.innerHTML = '<option value="">Todos los cajeros</option>';
+        mostrarErrorReporte(data.mensaje || 'No se pudo cargar la lista de cajeros');
+        return;
+      }
 
       selCajero.innerHTML = '<option value="">Todos los cajeros</option>';
       (data.cajeros || []).forEach((c) => {
@@ -167,6 +191,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     } catch (err) {
       console.error('Error al cargar cajeros:', err);
+      selCajero.innerHTML = '<option value="">Todos los cajeros</option>';
+      mostrarErrorReporte('No se pudo cargar la lista de cajeros');
     }
   }
 
@@ -177,10 +203,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await resp.json();
 
       if (!resp.ok || !data.ok) {
-        alert(data.mensaje || 'No se pudo generar el reporte de ventas.');
+        mostrarErrorReporte(data.mensaje || 'No se pudo generar el reporte de ventas');
         return;
       }
 
+      ocultarErrorReporte();
       if (elTotalFacturado) elTotalFacturado.textContent = fmtMoneda(data.resumen.total_facturado);
       if (elNumTickets) elNumTickets.textContent = String(data.resumen.num_tickets);
       if (elTicketProm) elTicketProm.textContent = fmtMoneda(data.resumen.ticket_promedio);
@@ -190,13 +217,23 @@ document.addEventListener('DOMContentLoaded', () => {
       renderizarPaginacion(data);
     } catch (err) {
       console.error('Error al cargar reporte de ventas:', err);
-      alert('Error de conexión al consultar el reporte.');
+      mostrarErrorReporte('Error de conexión al consultar el reporte');
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 1.25rem; color: #b42318;">
+              No se pudo cargar el reporte de ventas desde la base de datos
+            </td>
+          </tr>
+        `;
+      }
     }
   }
 
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      ocultarErrorReporte();
       cargarReporte(1);
     });
   }
@@ -206,6 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (inpInicial) inpInicial.value = '';
       if (inpFinal) inpFinal.value = '';
       if (selCajero) selCajero.value = '';
+      ocultarErrorReporte();
       cargarReporte(1);
     });
   }
@@ -224,11 +262,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnCsv) {
     btnCsv.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/ventas/csv?${construirParams()}`);
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({}));
-          alert(err.mensaje || 'No se pudo exportar el archivo CSV.');
+          mostrarErrorReporte(err.mensaje || 'No se pudo exportar el archivo CSV');
           return;
         }
 
@@ -247,19 +286,20 @@ document.addEventListener('DOMContentLoaded', () => {
         URL.revokeObjectURL(url);
       } catch (err) {
         console.error('Error al descargar CSV:', err);
-        alert('Error de conexión al descargar el CSV.');
+        mostrarErrorReporte('Error de conexión al descargar el CSV');
       }
     });
   }
 
   if (btnImprimir) {
     btnImprimir.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/ventas?${construirParams({ todas: 1 })}`);
         const data = await resp.json();
 
         if (!resp.ok || !data.ok) {
-          alert(data.mensaje || 'No se pudo preparar el reporte para imprimir.');
+          mostrarErrorReporte(data.mensaje || 'No se pudo preparar el reporte para imprimir');
           return;
         }
 
@@ -269,7 +309,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cargarReporte(paginaActual);
       } catch (err) {
         console.error('Error al imprimir reporte:', err);
-        alert('Error de conexión al preparar la impresión.');
+        mostrarErrorReporte('Error de conexión al preparar la impresión');
       }
     });
   }

@@ -19,6 +19,26 @@ document.addEventListener('DOMContentLoaded', () => {
   const cabeceraImpresion = document.querySelector('.cabecera_impresion');
   const pieImpresion = document.querySelector('.pie_impresion');
 
+  // Banner integrado en pantalla para errores de consulta, CSV o impresión
+  const bannerReporte = document.createElement('p');
+  bannerReporte.className = 'msj_error oculto';
+  bannerReporte.setAttribute('role', 'alert');
+  bannerReporte.style.marginBottom = '0.75rem';
+  const tablaContenedor = tbody?.closest('.tabla_scroll, table');
+  if (tablaContenedor && tablaContenedor.parentNode) {
+    tablaContenedor.parentNode.insertBefore(bannerReporte, tablaContenedor);
+  }
+
+  function mostrarErrorReporte(texto) {
+    bannerReporte.textContent = String(texto || '').replace(/\.+$/, '');
+    bannerReporte.classList.remove('oculto');
+  }
+
+  function ocultarErrorReporte() {
+    bannerReporte.textContent = '';
+    bannerReporte.classList.add('oculto');
+  }
+
   let paginaActual = 1;
 
   if (inpFecha && inpFecha.value === '2026-11-19') inpFecha.value = '';
@@ -30,7 +50,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
   const fmtEntero = (n) => Number(n || 0).toLocaleString('es-MX');
-function fechaHoyLocal() {
+
+  function fechaHoyLocal() {
     const d = new Date();
     const dos = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
@@ -40,6 +61,7 @@ function fechaHoyLocal() {
   if (inpFecha) {
     inpFecha.value = fechaHoyLocal();
   }
+
   function obtenerUsuarioActual() {
     try {
       const u =
@@ -100,7 +122,7 @@ function fechaHoyLocal() {
       tbody.innerHTML = `
         <tr>
           <td colspan="5" style="text-align: center; padding: 1.25rem;">
-            No se encontraron movimientos en la fecha seleccionada.
+            No se encontraron movimientos en la fecha seleccionada
           </td>
         </tr>
       `;
@@ -122,7 +144,7 @@ function fechaHoyLocal() {
       `
       )
       .join('');
-    }
+  }
 
   function renderizarPaginacion(data) {
     if (!navPaginacion) return;
@@ -160,10 +182,11 @@ function fechaHoyLocal() {
       const data = await resp.json();
 
       if (!resp.ok || !data.ok) {
-        alert(data.mensaje || 'No se pudo generar el cierre de caja.');
+        mostrarErrorReporte(data.mensaje || 'No se pudo generar el cierre de caja');
         return;
       }
 
+      ocultarErrorReporte();
       if (elVentas) elVentas.textContent = fmtMoneda(data.resumen.ventas);
       if (notaVentas) {
         notaVentas.textContent = `${fmtEntero(data.resumen.tickets)} tickets · IVA incluido`;
@@ -190,23 +213,34 @@ function fechaHoyLocal() {
       renderizarPaginacion(data);
     } catch (err) {
       console.error('Error al cargar cierre de caja:', err);
-      alert('Error de conexión al consultar el cierre de caja.');
+      mostrarErrorReporte('Error de conexión al consultar el cierre de caja');
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; padding: 1.25rem; color: #b42318;">
+              No se pudo cargar el cierre de caja desde la base de datos
+            </td>
+          </tr>
+        `;
+      }
     }
   }
 
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      ocultarErrorReporte();
       cargarCierre(1);
     });
   }
 
   if (btnLimpiar) {
-  btnLimpiar.addEventListener('click', () => {
-    if (inpFecha) inpFecha.value = fechaHoyLocal();
-    cargarCierre(1);
-  });
-}
+    btnLimpiar.addEventListener('click', () => {
+      if (inpFecha) inpFecha.value = fechaHoyLocal();
+      ocultarErrorReporte();
+      cargarCierre(1);
+    });
+  }
 
   if (navPaginacion) {
     navPaginacion.addEventListener('click', (e) => {
@@ -222,11 +256,12 @@ function fechaHoyLocal() {
 
   if (btnCsv) {
     btnCsv.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/cierre/csv?${construirParams()}`);
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({}));
-          alert(err.mensaje || 'No se pudo exportar el CSV de cierre.');
+          mostrarErrorReporte(err.mensaje || 'No se pudo exportar el CSV de cierre');
           return;
         }
 
@@ -245,19 +280,20 @@ function fechaHoyLocal() {
         URL.revokeObjectURL(url);
       } catch (err) {
         console.error('Error al descargar CSV de cierre:', err);
-        alert('Error de conexión al descargar el CSV.');
+        mostrarErrorReporte('Error de conexión al descargar el CSV');
       }
     });
   }
 
   if (btnImprimir) {
     btnImprimir.addEventListener('click', async () => {
+      ocultarErrorReporte();
       try {
         const resp = await fetch(`/api/reportes/cierre?${construirParams({ todas: 1 })}`);
         const data = await resp.json();
 
         if (!resp.ok || !data.ok) {
-          alert(data.mensaje || 'No se pudo preparar el cierre para imprimir.');
+          mostrarErrorReporte(data.mensaje || 'No se pudo preparar el cierre para imprimir');
           return;
         }
 
@@ -267,7 +303,7 @@ function fechaHoyLocal() {
         cargarCierre(paginaActual);
       } catch (err) {
         console.error('Error al imprimir cierre:', err);
-        alert('Error de conexión al preparar la impresión.');
+        mostrarErrorReporte('Error de conexión al preparar la impresión');
       }
     });
   }

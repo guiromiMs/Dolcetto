@@ -76,12 +76,18 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
     main.appendChild(contenedorPaso2);
 
-    // Banner inferior discreto en Paso 1
+    // Banner superior visible en Paso 1 (arriba de la tabla de ventas)
     const bannerPaso1 = document.createElement("p");
     bannerPaso1.id = "msj_paso1_dev";
     bannerPaso1.className = "msj_error oculto";
-    bannerPaso1.style.marginTop = "0.75rem";
-    seccionesPaso1[1].appendChild(bannerPaso1);
+    bannerPaso1.setAttribute("role", "alert");
+    bannerPaso1.style.marginBottom = "0.75rem";
+    const tablaPaso1 = seccionesPaso1[1].querySelector(".tabla_scroll, table");
+    if (tablaPaso1) {
+        seccionesPaso1[1].insertBefore(bannerPaso1, tablaPaso1);
+    } else {
+        seccionesPaso1[1].prepend(bannerPaso1);
+    }
 
     const elFolioVenta = document.getElementById("dev-folio-venta");
     const elFechaVenta = document.getElementById("dev-fecha-venta");
@@ -119,6 +125,7 @@ document.addEventListener("DOMContentLoaded", () => {
             elemento.style.padding = "";
             elemento.style.borderRadius = "";
         }
+        elemento.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function ocultarMensaje(elemento) {

@@ -13,6 +13,9 @@
 <body>
     <header class="encabezado">
         <a href="inicio_admin.html" aria-label="Dolcetto, inicio"><img class="logo" src="imagenes/logo-dolcetto-md.svg" alt="Dolcetto"></a>
+        <input type="checkbox" id="chk_menu" class="chk_menu solo_lector" aria-label="Abrir o cerrar el menú">
+        <label for="chk_menu" class="btn_menu" aria-hidden="true"><span></span><span></span><span></span></label>
+        <div class="panel_menu">
         <nav class="menu" aria-label="Navegacion principal">
             <a class="menu_opcion" href="inicio_admin.html">Inicio</a>
             <a class="menu_opcion" href="historial_ventas.html">Venta</a>
@@ -23,6 +26,7 @@
             <a class="menu_opcion" href="usuario.html ">Usuarios</a>
         </nav>
         <div class="cuenta"><span class="chip_usuario">admin · Administrador</span><a class="boton_sec" href="#">Cerrar sesión</a></div>
+        </div>
     </header>
     <main class="contenedor">
         <section class="cabecera_impresion" aria-label="Encabezado del reporte impreso">
@@ -120,5 +124,15 @@
             <div class="linea_firma">Firma o Vo. Bo.</div>
         </footer>
     </main>
+    <footer class="pie_pagina">
+        <div class="pie_contenido">
+            <div class="pie_marca">
+                <img class="pie_logo" src="imagenes/logo-dolcetto-md.svg" alt="Dolcetto">
+                <p class="pie_texto">Dolcetto es un punto de venta para dulcerías: registra ventas, compras y devoluciones, controla el inventario y genera reportes.</p>
+            </div>
+            <p class="pie_derechos">© 2026 Dolcetto. Todos los derechos reservados.</p>
+            <div class="pie_extra"><!-- ESPACIO RESERVADO: aquí se podrá agregar más información (contacto, enlaces, etc.) --></div>
+        </div>
+    </footer>
 </body>
 </html>
