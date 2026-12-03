@@ -4,7 +4,7 @@
         logo: "imagenes/logo-dolcetto-md.svg",
         domicilio: "Av. Principal #120, Col. Centro",
         telefono: "669 123 4567",
-        rfc: "XAXX010101000",
+        rfc: "DOL260101ABC",
         mensajePie: "¡Gracias por su preferencia!"
     };
 
