@@ -688,6 +688,22 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    async function reimprimirVenta(folio) {
+        ocultarErrorVentas();
+        try {
+            const resp = await fetch(`/api/ventas/${encodeURIComponent(folio)}`);
+            const datos = await resp.json();
+            if (!resp.ok || !datos.ok) {
+                mostrarErrorVentas(datos.mensaje || "No se pudo obtener la venta para reimprimir");
+                return;
+            }
+            window.TicketDolcetto?.imprimirVenta(datos.venta, { esReimpresion: true });
+        } catch (error) {
+            console.error("Error al reimprimir venta:", error);
+            mostrarErrorVentas("Error de conexión al reimprimir el ticket");
+        }
+    }
+
     formFiltros.addEventListener("submit", (e) => {
         e.preventDefault();
         if (!validarFiltrosSeleccionados()) return;
@@ -716,6 +732,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const btnReimprimir = e.target.closest(".btn_reimprimir");
         if (btnReimprimir) {
             e.preventDefault();
+            reimprimirVenta(btnReimprimir.dataset.folio);
         }
     });
 
