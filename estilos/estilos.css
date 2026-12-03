@@ -95,8 +95,7 @@ select {
 
 .logo {
   display: block;
-  width: 104px;
-  height: 40px;
+  
   object-fit: contain; /* Conserva el logo completo sin estirarlo */
 }
 
@@ -897,8 +896,7 @@ select {
 /* Ajustes de la pantalla de inicio */
 .logo-inicio {
   display: block;
-  width: 350px;
-  height: 60px;
+ 
   object-fit: contain;
 }
 
