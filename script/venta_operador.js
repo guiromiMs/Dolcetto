@@ -1,7 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
     const inputCodigo = document.getElementById("codigo");
     const inputBuscarNombre = document.getElementById("buscar-nombre");
-    const spanContador = document.getElementById("contador");
+    const inputContador = document.getElementById("contador");
     const btnSumar = document.getElementById("sumar");
     const btnRestar = document.getElementById("restar");
 
@@ -20,7 +20,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnPagar = panelVenta.querySelector(".btn-pagar");
     const btnVaciar = panelVenta.querySelector(".btn-vaciar");
 
-    // Banner de mensajes integrado dentro de "Venta actual" 
+    // Estilo integrado para que el input #contador conserve exactamente la apariencia del selector
+    inputContador.style.width = "2.6rem";
+    inputContador.style.border = "none";
+    inputContador.style.background = "transparent";
+    inputContador.style.textAlign = "center";
+    inputContador.style.font = "inherit";
+    inputContador.style.fontWeight = "600";
+    inputContador.style.color = "inherit";
+    inputContador.style.outline = "none";
+    inputContador.style.padding = "0";
+
+    // Banner de mensajes integrado dentro de "Venta actual"
     const bannerVenta = document.createElement("p");
     bannerVenta.id = "msj_venta_operador";
     bannerVenta.setAttribute("role", "alert");
@@ -44,7 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
     panelVenta.insertBefore(listaCarrito, resumenMontos);
 
     let catalogoProductos = [];
-    let carrito = []; 
+    let carrito = [];
     let cantidadSelector = 0;
     let timerBusqueda = null;
     let timerBanner = null;
@@ -53,6 +64,16 @@ document.addEventListener("DOMContentLoaded", () => {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
     });
+
+    function escaparHTML(valor) {
+        return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[caracter]));
+    }
 
     function mostrarAvisoVenta(texto, tipo = "error") {
         clearTimeout(timerBanner);
@@ -89,10 +110,75 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function actualizarContadorVisual(valor) {
-        cantidadSelector = Math.max(0, valor);
-        spanContador.textContent = String(cantidadSelector);
+    // Bloquea teclas no numéricas (puntos decimales, signos, letras) y el 0 como primer dígito
+    function bloquearTeclasNoEnteras(evento, input) {
+        const teclasPermitidas = [
+            "Backspace",
+            "Delete",
+            "ArrowLeft",
+            "ArrowRight",
+            "Tab",
+            "Home",
+            "End"
+        ];
+
+        if (
+            teclasPermitidas.includes(evento.key) ||
+            ((evento.ctrlKey || evento.metaKey) && ["a", "c", "v", "x"].includes(evento.key.toLowerCase()))
+        ) {
+            return;
+        }
+
+        if (evento.key === "Enter") {
+            evento.preventDefault();
+            input.blur();
+            return;
+        }
+
+        if (!/^\d$/.test(evento.key)) {
+            evento.preventDefault();
+            return;
+        }
+
+        const todoSeleccionado =
+            input.selectionStart === 0 && input.selectionEnd === input.value.length;
+        if (evento.key === "0" && (input.value === "" || todoSeleccionado)) {
+            evento.preventDefault();
+        }
     }
+
+    // Limpia cualquier carácter no numérico o cero a la izquierda (incluso al pegar)
+    function limpiarEnteroPositivo(valor) {
+        return String(valor ?? "").replace(/\D/g, "").replace(/^0+/, "");
+    }
+
+    function actualizarContadorVisual(valor) {
+        cantidadSelector = Math.max(0, Math.floor(Number(valor) || 0));
+        inputContador.value = String(cantidadSelector);
+    }
+
+    inputContador.addEventListener("focus", () => {
+        if (inputContador.value === "0") {
+            inputContador.value = "";
+        } else {
+            inputContador.select();
+        }
+    });
+
+    inputContador.addEventListener("keydown", (e) => {
+        bloquearTeclasNoEnteras(e, inputContador);
+    });
+
+    inputContador.addEventListener("input", () => {
+        const limpio = limpiarEnteroPositivo(inputContador.value);
+        inputContador.value = limpio;
+        cantidadSelector = limpio ? Number(limpio) : 0;
+    });
+
+    inputContador.addEventListener("blur", () => {
+        const limpio = limpiarEnteroPositivo(inputContador.value);
+        actualizarContadorVisual(limpio ? Number(limpio) : 0);
+    });
 
     btnSumar.addEventListener("click", () => {
         actualizarContadorVisual(cantidadSelector + 1);
@@ -169,6 +255,34 @@ document.addEventListener("DOMContentLoaded", () => {
         renderizarCarrito();
     }
 
+    function actualizarTotalesCarrito() {
+        let total = 0;
+
+        carrito.forEach((item) => {
+            const importe = Number((item.precio * item.cantidad).toFixed(2));
+            total = Number((total + importe).toFixed(2));
+
+            const spanImporteFila = listaCarrito.querySelector(
+                `.importe-item-carrito[data-id="${item.id}"]`
+            );
+            if (spanImporteFila) {
+                spanImporteFila.textContent = `$${formatoMoneda.format(importe)}`;
+            }
+        });
+
+        const subtotal = Number((total / 1.16).toFixed(2));
+        const iva = Number((total - subtotal).toFixed(2));
+        const totalTexto = `$${formatoMoneda.format(total)}`;
+
+        spanSubtotal.textContent = `$${formatoMoneda.format(subtotal)}`;
+        spanIvaEtiqueta.textContent = "IVA (16%)";
+        spanIva.textContent = `$${formatoMoneda.format(iva)}`;
+        strongTotal.textContent = totalTexto;
+        btnPagar.textContent = `Pagar ${totalTexto}`;
+        btnPagar.disabled = false;
+        btnVaciar.disabled = false;
+    }
+
     function renderizarCarrito() {
         if (carrito.length === 0) {
             estadoVacio.style.display = "";
@@ -191,11 +305,8 @@ document.addEventListener("DOMContentLoaded", () => {
         listaCarrito.style.display = "flex";
         listaCarrito.innerHTML = "";
 
-        let total = 0;
-
         carrito.forEach((item) => {
             const importe = Number((item.precio * item.cantidad).toFixed(2));
-            total = Number((total + importe).toFixed(2));
 
             const fila = document.createElement("div");
             fila.style.display = "flex";
@@ -210,32 +321,32 @@ document.addEventListener("DOMContentLoaded", () => {
             fila.innerHTML = `
                 <div style="min-width: 0; flex: 1;">
                     <div style="font-weight: 600; font-size: 0.92rem; color: #3a1f1d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        ${item.nombre}
+                        ${escaparHTML(item.nombre)}
                     </div>
                     <div style="font-size: 0.8rem; color: #7b5e5b;">
-                        $${formatoMoneda.format(item.precio)} c/u · <strong>$${formatoMoneda.format(importe)}</strong>
+                        $${formatoMoneda.format(item.precio)} c/u · <strong class="importe-item-carrito" data-id="${item.id}">$${formatoMoneda.format(importe)}</strong>
                     </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.35rem;">
                     <button type="button" class="btn-item-menos" data-id="${item.id}" style="width: 26px; height: 26px; border-radius: 6px; border: 1px solid #d9b8b2; background: #fff; cursor: pointer; font-weight: 700;">−</button>
-                    <span style="min-width: 20px; text-align: center; font-weight: 600; font-size: 0.9rem;">${item.cantidad}</span>
+                    <input
+                        type="text"
+                        class="input-item-cantidad"
+                        data-id="${item.id}"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        value="${item.cantidad}"
+                        aria-label="Cantidad de ${escaparHTML(item.nombre)}"
+                        autocomplete="off"
+                        style="width: 38px; height: 26px; text-align: center; font-weight: 600; font-size: 0.9rem; border: 1px solid #d9b8b2; border-radius: 6px; background: #fff; color: #3a1f1d; padding: 0 2px;"
+                    />
                     <button type="button" class="btn-item-mas" data-id="${item.id}" style="width: 26px; height: 26px; border-radius: 6px; border: 1px solid #d9b8b2; background: #fff; cursor: pointer; font-weight: 700;">+</button>
                 </div>
             `;
             listaCarrito.appendChild(fila);
         });
 
-        const subtotal = Number((total / 1.16).toFixed(2));
-        const iva = Number((total - subtotal).toFixed(2));
-        const totalTexto = `$${formatoMoneda.format(total)}`;
-
-        spanSubtotal.textContent = `$${formatoMoneda.format(subtotal)}`;
-        spanIvaEtiqueta.textContent = "IVA (16%)";
-        spanIva.textContent = `$${formatoMoneda.format(iva)}`;
-        strongTotal.textContent = totalTexto;
-        btnPagar.textContent = `Pagar ${totalTexto}`;
-        btnPagar.disabled = false;
-        btnVaciar.disabled = false;
+        actualizarTotalesCarrito();
     }
 
     listaCarrito.addEventListener("click", (e) => {
@@ -248,6 +359,54 @@ document.addEventListener("DOMContentLoaded", () => {
         if (btnMas) {
             cambiarCantidadItemCarrito(Number(btnMas.dataset.id), 1);
         }
+    });
+
+    listaCarrito.addEventListener("focusin", (e) => {
+        const inputCant = e.target.closest(".input-item-cantidad");
+        if (inputCant) {
+            inputCant.select();
+        }
+    });
+
+    listaCarrito.addEventListener("keydown", (e) => {
+        const inputCant = e.target.closest(".input-item-cantidad");
+        if (!inputCant) return;
+        bloquearTeclasNoEnteras(e, inputCant);
+    });
+
+    listaCarrito.addEventListener("input", (e) => {
+        const inputCant = e.target.closest(".input-item-cantidad");
+        if (!inputCant) return;
+
+        const productoId = Number(inputCant.dataset.id);
+        const item = carrito.find((prod) => prod.id === productoId);
+        if (!item) return;
+
+        let limpio = limpiarEnteroPositivo(inputCant.value);
+
+        if (limpio !== "") {
+            let numero = Number(limpio);
+            if (numero > item.stockMax) {
+                numero = item.stockMax;
+                limpio = String(item.stockMax);
+                mostrarAvisoVenta(
+                    `Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`,
+                    "error"
+                );
+            } else {
+                ocultarAvisoVenta();
+            }
+            item.cantidad = numero;
+            actualizarTotalesCarrito();
+        }
+
+        inputCant.value = limpio;
+    });
+
+    listaCarrito.addEventListener("focusout", (e) => {
+        const inputCant = e.target.closest(".input-item-cantidad");
+        if (!inputCant) return;
+        renderizarCarrito();
     });
 
     function renderizarProductos(productos) {
@@ -277,10 +436,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             card.innerHTML = `
                 <div class="foto-producto">
-                    <img src="${srcImagen}" alt="${prod.nombre}" onerror="this.src='imagenes/logo-dolcetto-md.svg'" />
+                    <img src="${srcImagen}" alt="${escaparHTML(prod.nombre)}" onerror="this.src='imagenes/logo-dolcetto-md.svg'" />
                 </div>
-                <span class="codigo-prod">(${prod.codigo_consulta})</span>
-                <h3>${prod.nombre}</h3>
+                <span class="codigo-prod">(${escaparHTML(prod.codigo_consulta)})</span>
+                <h3>${escaparHTML(prod.nombre)}</h3>
                 <p class="stock">${prod.cantidad} disponibles</p>
                 <strong class="precio">$${formatoMoneda.format(Number(prod.precio || 0))}</strong>
             `;
@@ -309,6 +468,13 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             catalogoProductos = datos.productos || [];
+            // Sincroniza stockMax de productos ya agregados al carrito
+            carrito.forEach((item) => {
+                const prodActualizado = catalogoProductos.find((p) => p.id === item.id);
+                if (prodActualizado) {
+                    item.stockMax = prodActualizado.cantidad;
+                }
+            });
             renderizarProductos(catalogoProductos);
         } catch (error) {
             console.error("Error al cargar productos:", error);
@@ -364,7 +530,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Busqueda en tiempo real por nombre
+    // Búsqueda en tiempo real por nombre
     inputBuscarNombre.addEventListener("input", () => {
         clearTimeout(timerBusqueda);
         timerBusqueda = setTimeout(() => {
