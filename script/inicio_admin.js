@@ -9,6 +9,31 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
     const tbodyMovimientos = document.getElementById("cuerpo_movimientos");
     const tbodyInvBajo = document.getElementById("cuerpo_inv_bajo");
 
+    // Crea el pie de tabla de Inventario bajo igual que en Reportes: "Mostrando 1–10 de X" y paginación a la derecha
+    const contenedorTablaInv = tbodyInvBajo
+        ? (tbodyInvBajo.closest(".tabla_scroll") || tbodyInvBajo.closest("table"))
+        : null;
+
+    let spanConteoInvBajo = null;
+    let navPaginacionInvBajo = null;
+
+    if (contenedorTablaInv && contenedorTablaInv.parentNode) {
+        const pieTablaInv = document.createElement("div");
+        pieTablaInv.className = "pie_tabla";
+
+        spanConteoInvBajo = document.createElement("span");
+        spanConteoInvBajo.textContent = "Mostrando 0–0 de 0";
+
+        navPaginacionInvBajo = document.createElement("nav");
+        navPaginacionInvBajo.className = "paginacion";
+        navPaginacionInvBajo.id = "paginacion_inv_bajo";
+        navPaginacionInvBajo.setAttribute("aria-label", "Paginación de inventario bajo");
+
+        pieTablaInv.appendChild(spanConteoInvBajo);
+        pieTablaInv.appendChild(navPaginacionInvBajo);
+        contenedorTablaInv.insertAdjacentElement("afterend", pieTablaInv);
+    }
+
     // Banner global arriba de las tarjetas para avisar si falla la conexión con SQLite
     const bannerInicio = document.createElement("p");
     bannerInicio.id = "msj_error_inicio";
@@ -43,10 +68,13 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
     //cuantas filas mostrar al inicio y a partir de cuantas piezas se considera stock bajo
     const LIMITE_MOVIMIENTOS_INICIAL = 5;
     const UMBRAL_STOCK_BAJO = 10;
+    const POR_PAGINA_INV_BAJO = 10;
     
-    //Guardan en memoria la lista completa que llega del servidor y controlan si el usuario expandio la tabla o solo ve los primeros 5 
+    //Guardan en memoria la lista completa que llega del servidor y controlan paginación/expansión
     let todosLosMovimientos = [];
     let mostrandoTodosMovimientos = false;
+    let todoInventarioBajo = [];
+    let paginaInvBajoActual = 1;
 
     //Intl.NumberFormat("es-MX") para convertir numeros como 8000 en formato 8,000.00
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
@@ -86,11 +114,90 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
         spanAlertasStock.textContent = Number(indicadores.alertasStock || 0);
     }
 
-    
-    function renderizarInventarioBajo(listaBajo) {
-        tbodyInvBajo.innerHTML = "";//Limpia el <tbody> 
+    function renderizarPaginacionInvBajo(totalRegistros, totalPaginas, desde, hasta) {
+        if (spanConteoInvBajo) {
+            spanConteoInvBajo.textContent = `Mostrando ${desde}–${hasta} de ${totalRegistros}`;
+        }
 
-        if (!listaBajo || listaBajo.length === 0) { //Si el arreglo esta vacio, pinta una fila avisando que no hay stock bajo;
+        if (!navPaginacionInvBajo) return;
+        navPaginacionInvBajo.innerHTML = "";
+
+        const btnAnterior = document.createElement("a");
+        btnAnterior.className = "pag_boton";
+        btnAnterior.href = "#";
+        btnAnterior.setAttribute("aria-label", "Página anterior");
+        btnAnterior.textContent = "‹";
+        if (paginaInvBajoActual <= 1) {
+            btnAnterior.setAttribute("aria-disabled", "true");
+            btnAnterior.tabIndex = -1;
+            btnAnterior.style.opacity = "0.45";
+            btnAnterior.style.pointerEvents = "none";
+        }
+        btnAnterior.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (paginaInvBajoActual > 1) {
+                paginaInvBajoActual -= 1;
+                renderizarInventarioBajo();
+            }
+        });
+        navPaginacionInvBajo.appendChild(btnAnterior);
+
+        let paginas = [];
+        if (totalPaginas <= 7) {
+            paginas = Array.from({ length: totalPaginas }, (_, idx) => idx + 1);
+        } else {
+            const inicio = Math.max(1, Math.min(paginaInvBajoActual - 2, totalPaginas - 4));
+            paginas = Array.from({ length: 5 }, (_, idx) => inicio + idx);
+        }
+
+        paginas.forEach((numero) => {
+            if (numero === paginaInvBajoActual) {
+                const spanActual = document.createElement("span");
+                spanActual.className = "pag_actual";
+                spanActual.setAttribute("aria-current", "page");
+                spanActual.textContent = String(numero);
+                navPaginacionInvBajo.appendChild(spanActual);
+            } else {
+                const enlacePagina = document.createElement("a");
+                enlacePagina.className = "pag_boton";
+                enlacePagina.href = "#";
+                enlacePagina.textContent = String(numero);
+                enlacePagina.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    paginaInvBajoActual = numero;
+                    renderizarInventarioBajo();
+                });
+                navPaginacionInvBajo.appendChild(enlacePagina);
+            }
+        });
+
+        const btnSiguiente = document.createElement("a");
+        btnSiguiente.className = "pag_boton";
+        btnSiguiente.href = "#";
+        btnSiguiente.setAttribute("aria-label", "Página siguiente");
+        btnSiguiente.textContent = "›";
+        if (paginaInvBajoActual >= totalPaginas) {
+            btnSiguiente.setAttribute("aria-disabled", "true");
+            btnSiguiente.tabIndex = -1;
+            btnSiguiente.style.opacity = "0.45";
+            btnSiguiente.style.pointerEvents = "none";
+        }
+        btnSiguiente.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (paginaInvBajoActual < totalPaginas) {
+                paginaInvBajoActual += 1;
+                renderizarInventarioBajo();
+            }
+        });
+        navPaginacionInvBajo.appendChild(btnSiguiente);
+    }
+
+    function renderizarInventarioBajo() {
+        tbodyInvBajo.innerHTML = "";//Limpia el <tbody> 
+        const totalRegistros = todoInventarioBajo.length;
+
+        if (totalRegistros === 0) { //Si el arreglo esta vacio, pinta una fila avisando que no hay stock bajo;
+            paginaInvBajoActual = 1;
             tbodyInvBajo.innerHTML = `
                 <tr>
                     <td colspan="4" style="text-align: center; padding: 1.25rem;">
@@ -98,10 +205,25 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                     </td>
                 </tr>
             `;
+            renderizarPaginacionInvBajo(0, 1, 0, 0);
             return;
         }
-        //si hay productos, recorre el arreglo, crea un <tr> por cada uno y arma el enlace compra.html?codigo=... para ir directo a surtir ese producto
-        listaBajo.forEach((prod) => {
+
+        const totalPaginas = Math.max(1, Math.ceil(totalRegistros / POR_PAGINA_INV_BAJO));
+        if (paginaInvBajoActual > totalPaginas) {
+            paginaInvBajoActual = totalPaginas;
+        }
+        if (paginaInvBajoActual < 1) {
+            paginaInvBajoActual = 1;
+        }
+
+        const inicio = (paginaInvBajoActual - 1) * POR_PAGINA_INV_BAJO;
+        const listaPagina = todoInventarioBajo.slice(inicio, inicio + POR_PAGINA_INV_BAJO);
+        const desde = inicio + 1;
+        const hasta = inicio + listaPagina.length;
+
+        //si hay productos, recorre la página actual, crea un <tr> por cada uno y arma el enlace compra.html?codigo=...
+        listaPagina.forEach((prod) => {
             const tr = document.createElement("tr");
             const codigoUrl = encodeURIComponent(prod.codigo_consulta);
 
@@ -115,6 +237,8 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
             `;
             tbodyInvBajo.appendChild(tr);
         });
+
+        renderizarPaginacionInvBajo(totalRegistros, totalPaginas, desde, hasta);
     }
 
 
@@ -198,7 +322,7 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
     async function inicializarInicio() {
         try {
             //Envía una petición HTTP GET al servidor pasando el umbral (10) como parámetro en la URL
-            const respuesta = await fetch(`/api/inicio?umbral=${UMBRAL_STOCK_BAJO}`); /*peticion HTTP para el server */
+            const respuesta = await fetch(`/api/inicio?umbral=${UMBRAL_STOCK_BAJO}`, { cache: "no-store" }); /*peticion HTTP para el server */
             // Convierte el cuerpo de la respuesta (que viene en texto JSON) a un objeto usable en JavaScript
             const datos = await respuesta.json();
 
@@ -213,8 +337,9 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
             todosLosMovimientos = datos.movimientos || [];
             //Dibuja las filas de la tabla "Movimientos recientes" usando todosLosMovimientos
             renderizarMovimientos();
-            //Dibuja las filas de la tabla "Inventario bajo" (si viene vacío, pasa [])
-            renderizarInventarioBajo(datos.inventarioBajo || []);
+            //Guarda y pagina en tiempo real la tabla "Inventario bajo"
+            todoInventarioBajo = datos.inventarioBajo || [];
+            renderizarInventarioBajo();
         } catch (error) {
             console.error("Error al inicializar inicio_admin:", error);
             mostrarErrorInicio("No se pudieron cargar los indicadores desde la base de datos. Verifica la conexión con el servidor.");
@@ -234,6 +359,7 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                     </td>
                 </tr>
             `;
+            renderizarPaginacionInvBajo(0, 1, 0, 0);
         }
     }
 

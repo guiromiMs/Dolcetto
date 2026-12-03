@@ -58,9 +58,9 @@ function obtenerResumenInicio(umbralStockBajo = 10) {
         nombre,
         precio,
         cantidad,
-        LOWER(estado) AS estado
+        LOWER(TRIM(estado)) AS estado
         FROM PRODUCTOS
-        WHERE LOWER(estado) = 'activo' AND cantidad <= ?
+        WHERE LOWER(TRIM(estado)) = 'activo' AND cantidad <= ?
         ORDER BY cantidad ASC, nombre ASC`
     )
     .all(umbral);
