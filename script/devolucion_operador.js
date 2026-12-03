@@ -12,6 +12,30 @@ document.addEventListener("DOMContentLoaded", () => {
     // Limpiar de inmediato cualquier fila estática del HTML
     tbodyVentas.innerHTML = "";
 
+    function fechaHoyLocal() {
+        const d = new Date();
+        const dos = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+    }
+
+    function fijarFechaHoyEnFiltro() {
+        const hoy = fechaHoyLocal();
+        if (inputFecha) {
+            inputFecha.value = hoy;
+            inputFecha.min = hoy;
+            inputFecha.max = hoy;
+        }
+        return hoy;
+    }
+
+    fijarFechaHoyEnFiltro();
+
+    const ayudaBusqueda = seccionesPaso1[0]?.querySelector(".dol_ayuda");
+    if (ayudaBusqueda) {
+        ayudaBusqueda.textContent =
+            "Solo se permiten devoluciones de compras realizadas el mismo día.";
+    }
+
     // Agregar botón "Limpiar" junto a "Buscar venta"
     const btnLimpiarBusqueda = document.createElement("button");
     btnLimpiarBusqueda.type = "button";
@@ -256,7 +280,7 @@ document.addEventListener("DOMContentLoaded", () => {
             tbodyVentas.innerHTML = `
                 <tr>
                     <td colspan="5" style="text-align: center; padding: 1.25rem;">
-                        No se encontraron ventas con productos disponibles por devolver.
+                        No se encontraron ventas de hoy con productos disponibles por devolver
                     </td>
                 </tr>
             `;
@@ -280,12 +304,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function cargarVentas(pagina = 1) {
         paginaActual = pagina;
+        const hoy = fechaHoyLocal();
+        if (inputFecha) {
+            inputFecha.min = hoy;
+            inputFecha.max = hoy;
+        }
+
         const params = new URLSearchParams();
         const folio = inputFolio.value.trim();
-        const fecha = inputFecha.value;
+        const fecha = inputFecha ? inputFecha.value : hoy;
 
         if (folio) params.set("folio", folio);
-        if (fecha) params.set("fecha", fecha);
+        params.set("fecha", fecha || hoy);
         params.set("pagina", String(pagina));
         params.set("limite", "5");
 
@@ -294,7 +324,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
-                throw new Error(datos.mensaje || "Error al buscar ventas.");
+                throw new Error(datos.mensaje || "Error al buscar ventas");
             }
 
             renderizarTablaVentas(datos.ventas || []);
@@ -304,7 +334,7 @@ document.addEventListener("DOMContentLoaded", () => {
             tbodyVentas.innerHTML = `
                 <tr>
                     <td colspan="5" style="text-align: center; padding: 1.25rem; color: #b42318;">
-                        No se pudieron cargar las ventas desde la base de datos.
+                        No se pudieron cargar las ventas desde la base de datos
                     </td>
                 </tr>
             `;
@@ -398,7 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!resp.ok || !datos.ok) {
                 mostrarMensajeEnPantalla(
                     bannerPaso1,
-                    datos.mensaje || "No se pudo cargar el detalle de la venta.",
+                    datos.mensaje || "No se pudo cargar el detalle de la venta",
                     "error"
                 );
                 return;
@@ -425,15 +455,40 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Validación en tiempo real si se intenta cambiar la fecha manualmente
+    inputFecha?.addEventListener("change", () => {
+        const hoy = fechaHoyLocal();
+        if (inputFecha.value && inputFecha.value !== hoy) {
+            mostrarMensajeEnPantalla(
+                bannerPaso1,
+                "Solo se permiten devoluciones de compras realizadas el mismo día",
+                "error"
+            );
+        } else {
+            ocultarMensaje(bannerPaso1);
+        }
+    });
+
     // Eventos Paso 1
     formBuscar.addEventListener("submit", (e) => {
         e.preventDefault();
         ocultarMensaje(bannerPaso1);
 
-        if (!inputFolio.value.trim() && !inputFecha.value) {
+        const hoy = fechaHoyLocal();
+        if (inputFecha && inputFecha.value && inputFecha.value !== hoy) {
             mostrarMensajeEnPantalla(
                 bannerPaso1,
-                "Escribe un folio o selecciona una fecha para buscar.",
+                "Solo se permiten devoluciones de compras realizadas el mismo día",
+                "error"
+            );
+            inputFecha.focus();
+            return;
+        }
+
+        if (!inputFolio.value.trim() && (!inputFecha || !inputFecha.value)) {
+            mostrarMensajeEnPantalla(
+                bannerPaso1,
+                "Escribe un folio o selecciona la fecha de hoy para buscar",
                 "error"
             );
             inputFolio.focus();
@@ -445,7 +500,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     btnLimpiarBusqueda.addEventListener("click", () => {
         inputFolio.value = "";
-        inputFecha.value = "";
+        fijarFechaHoyEnFiltro();
         ocultarMensaje(bannerPaso1);
         cargarVentas(1);
         inputFolio.focus();
@@ -457,7 +512,6 @@ document.addEventListener("DOMContentLoaded", () => {
         seleccionarVenta(btnSel.dataset.folio);
     });
 
-    // Eventos Paso 2 (botones − / + y escritura directa de cantidad)
     tbodyDetalle.addEventListener("click", (e) => {
         const btnMenos = e.target.closest(".btn-dev-menos");
         if (btnMenos) {
@@ -480,7 +534,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (item.cantidadDevolver >= item.disponible) {
                 mostrarMensajeEnPantalla(
                     msjErrorDev,
-                    "La cantidad supera lo vendido menos las devoluciones anteriores.",
+                    "La cantidad supera lo vendido menos las devoluciones anteriores",
                     "error"
                 );
                 return;
@@ -550,7 +604,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     limpio = String(item.disponible);
                     mostrarMensajeEnPantalla(
                         msjErrorDev,
-                        "La cantidad supera lo vendido menos las devoluciones anteriores.",
+                        "La cantidad supera lo vendido menos las devoluciones anteriores",
                         "error"
                     );
                 } else {
@@ -599,7 +653,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!usuarioSesion || !usuarioSesion.id) {
             mostrarMensajeEnPantalla(
                 msjErrorDev,
-                "No se detectó la sesión del operador. Inicia sesión nuevamente.",
+                "No se detectó la sesión del operador. Inicia sesión nuevamente",
                 "error"
             );
             setTimeout(() => window.location.replace("index.html"), 1200);
@@ -619,7 +673,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (itemsAEnviar.length === 0) {
             mostrarMensajeEnPantalla(
                 msjErrorDev,
-                "Aumenta la cantidad a devolver de al menos un producto.",
+                "Aumenta la cantidad a devolver de al menos un producto",
                 "error"
             );
             return;
@@ -658,7 +712,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!resp.ok || !datos.ok) {
                 mostrarMensajeEnPantalla(
                     msjErrorDev,
-                    datos.mensaje || "No se pudo registrar la devolución.",
+                    datos.mensaje || "No se pudo registrar la devolución",
                     "error"
                 );
                 btnConfirmarDev.disabled = false;
@@ -681,14 +735,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     datos.devolucion.ventaFolioFormateado
                 }) por $${formatoMoneda.format(
                     datos.devolucion.total_devuelto
-                )}. El stock fue reingresado al inventario.`,
+                )}. El stock fue reingresado al inventario`,
                 "ok"
             );
         } catch (error) {
             console.error("Error al confirmar devolución:", error);
             mostrarMensajeEnPantalla(
                 msjErrorDev,
-                "Error de conexión al registrar la devolución.",
+                "Error de conexión al registrar la devolución",
                 "error"
             );
             btnConfirmarDev.disabled = false;
@@ -696,7 +750,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Cargar listado inicial de ventas con productos disponibles
+    // Cargar listado inicial de ventas del día con productos disponibles
     mostrarPaso(1);
     cargarVentas(1);
 

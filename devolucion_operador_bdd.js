@@ -1,10 +1,31 @@
 const db = require('./db/conexion');
 
-/**
- * Busca ventas paginadas que aún tengan al menos 1 producto disponible por devolver.
- */
+function fechaHoyLocal() {
+  const d = new Date();
+  const dos = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+}
+
 function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite = 5 } = {}) {
+  const hoy = fechaHoyLocal();
+  const fechaTexto = String(fecha || '').trim();
+
+  // Si se consulta una fecha distinta a hoy, no se devuelven ventas elegibles
+  if (fechaTexto && fechaTexto !== hoy) {
+    return {
+      ok: true,
+      ventas: [],
+      paginacion: {
+        pagina: 1,
+        totalPaginas: 1,
+        totalRegistros: 0
+      }
+    };
+  }
+
   const condiciones = [
+    // Solo ventas realizadas el mismo día
+    'date(v.fecha_hora) = date(?)',
     // Solo ventas con unidades pendientes por devolver (vendido > ya_devuelto)
     `EXISTS (
       SELECT 1
@@ -23,7 +44,7 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
       )
     )`
   ];
-  const parametros = [];
+  const parametros = [hoy];
 
   const folioTexto = String(folio || '').trim();
   if (folioTexto) {
@@ -35,12 +56,6 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
       condiciones.push("printf('V-%04d', v.folio) LIKE ?");
       parametros.push(`%${folioTexto.toUpperCase()}%`);
     }
-  }
-
-  const fechaTexto = String(fecha || '').trim();
-  if (fechaTexto) {
-    condiciones.push('date(v.fecha_hora) = date(?)');
-    parametros.push(fechaTexto);
   }
 
   const whereSQL = `WHERE ${condiciones.join(' AND ')}`;
@@ -94,14 +109,14 @@ function buscarVentasParaDevolucion({ folio = '', fecha = '', pagina = 1, limite
 }
 
 /**
- * Obtiene el encabezado de una venta y sus productos con cálculo de piezas ya devueltas.
+ * Obtiene el encabezado de una venta del día actual y sus productos con cálculo de piezas ya devueltas.
  */
 function obtenerDetalleVentaDevolucion(folioInput) {
   const limpio = String(folioInput || '').trim().replace(/^v-?/i, '');
   const folio = Number(limpio);
 
   if (!Number.isInteger(folio) || folio <= 0) {
-    return { ok: false, mensaje: 'Folio de venta no válido.' };
+    return { ok: false, mensaje: 'Folio de venta no válido' };
   }
 
   const venta = db
@@ -120,7 +135,15 @@ function obtenerDetalleVentaDevolucion(folioInput) {
     .get(folio);
 
   if (!venta) {
-    return { ok: false, mensaje: 'No se encontró la venta seleccionada.' };
+    return { ok: false, mensaje: 'No se encontró la venta seleccionada' };
+  }
+
+  const fechaVenta = String(venta.fecha_hora || '').slice(0, 10);
+  if (fechaVenta !== fechaHoyLocal()) {
+    return {
+      ok: false,
+      mensaje: 'Solo se permiten devoluciones de compras realizadas el mismo día'
+    };
   }
 
   const productos = db
@@ -196,13 +219,13 @@ function registrarDevolucion({ ventaFolio, usuarioId, items }) {
   const idOperador = Number(usuarioId);
 
   if (!Number.isInteger(folioVenta) || folioVenta <= 0) {
-    return { ok: false, mensaje: 'Folio de venta inválido.' };
+    return { ok: false, mensaje: 'Folio de venta inválido' };
   }
   if (!Number.isInteger(idOperador) || idOperador <= 0) {
-    return { ok: false, mensaje: 'Sesión no válida. Inicia sesión nuevamente.' };
+    return { ok: false, mensaje: 'Sesión no válida. Inicia sesión nuevamente' };
   }
   if (!Array.isArray(items) || items.length === 0) {
-    return { ok: false, mensaje: 'Selecciona al menos una unidad para devolver.' };
+    return { ok: false, mensaje: 'Selecciona al menos una unidad para devolver' };
   }
 
   const ejecutarTransaccion = db.transaction(() => {
@@ -210,9 +233,10 @@ function registrarDevolucion({ ventaFolio, usuarioId, items }) {
       .prepare('SELECT id, usuario, nombre_completo FROM USUARIOS WHERE id = ? AND activo = 1')
       .get(idOperador);
     if (!operador) {
-      throw new Error('El usuario actual no existe o está inactivo.');
+      throw new Error('El usuario actual no existe o está inactivo');
     }
 
+    // Valida existencia de la venta y que haya sido realizada el mismo día
     const detalleActual = obtenerDetalleVentaDevolucion(folioVenta);
     if (!detalleActual.ok) {
       throw new Error(detalleActual.mensaje);
@@ -305,7 +329,7 @@ function registrarDevolucion({ ventaFolio, usuarioId, items }) {
 
     return {
       ok: true,
-      mensaje: `Devolución D-${String(devolucionFolio).padStart(4, '0')} registrada correctamente.`,
+      mensaje: `Devolución D-${String(devolucionFolio).padStart(4, '0')} registrada correctamente`,
       devolucion: {
         folio: devGuardada.folio,
         folioFormateado: `D-${String(devGuardada.folio).padStart(4, '0')}`,
@@ -322,7 +346,7 @@ function registrarDevolucion({ ventaFolio, usuarioId, items }) {
   try {
     return ejecutarTransaccion();
   } catch (error) {
-    return { ok: false, mensaje: error.message || 'No se pudo registrar la devolución.' };
+    return { ok: false, mensaje: error.message || 'No se pudo registrar la devolución' };
   }
 }
 
