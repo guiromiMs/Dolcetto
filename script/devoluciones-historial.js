@@ -943,9 +943,10 @@ document.addEventListener('DOMContentLoaded', () => {
         mostrarDetalleModal(devolucion);
       }
       // REIMPRIMIR
+  // REIMPRIMIR
       else if (accion === 'reimprimir') {
-        // Funcionalidad pendiente JOSEFAVIOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO
-        return;
+        const devolucion = await obtenerDetalle(folio);
+        window.TicketDolcetto?.imprimirDevolucion(devolucion, { esReimpresion: true });
       }
     } catch (error) {
       window.alert(error.message);
