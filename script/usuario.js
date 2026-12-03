@@ -3,15 +3,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const chipConteo = document.querySelector(".chip-conteo");
     const tbodyUsuarios = document.querySelector(".usuarios-tabla tbody");
 
+    let ultimoEstadoJSON = "";
+
+    function escaparHTML(valor) {
+        return String(valor ?? "").replace(/[&<>"']/g, (c) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[c]);
+    }
+
     function renderizarTablaUsuarios(usuarios) {
         tbodyUsuarios.innerHTML = "";
         const total = usuarios.length;
-        chipConteo.textContent = `${total} usuarios`;
+        chipConteo.textContent = `${total} ${total === 1 ? "usuario" : "usuarios"}`;
 
         if (total === 0) {
             tbodyUsuarios.innerHTML = `
                 <tr>
-                    <td colspan="4" style="text-align: center; padding: 1.25rem;">
+                    <td colspan="5" style="text-align: center; padding: 1.25rem;">
                         No hay usuarios registrados.
                     </td>
                 </tr>
@@ -20,18 +32,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         usuarios.forEach((u) => {
+            const estaActivo = Number(u.activo) === 1;
+            const claseEstado = estaActivo ? "activo" : "inactivo";
+            const textoEstado = estaActivo ? "Activo" : "Inactivo";
+
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${u.id}</td>
-                <td>${u.usuario}</td>
+                <td>${Number(u.id)}</td>
+                <td>${escaparHTML(u.usuario)}</td>
                 <td>••••••••</td>
+                <td><span class="etiqueta_estado ${claseEstado}">${textoEstado}</span></td>
                 <td class="col-acciones">
-                <div class="usuarios-acciones">
-                    <button type="button" class="btn-tabla-editar" title="Editar">
-                        <img src="imagenes/lapiz.png" alt="Editar" class="icono_btn">
-                    </button>
-                    <button type="button" class="btn-tabla-eliminar">Eliminar</button>
-                </div>
+                    <div class="usuarios-acciones">
+                        <button type="button" class="btn-tabla-editar" data-id="${Number(u.id)}" title="Editar">
+                            <img src="imagenes/lapiz.png" alt="Editar" class="icono_btn">
+                        </button>
+                        <button type="button" class="btn-tabla-eliminar" data-id="${Number(u.id)}">Eliminar</button>
+                    </div>
                 </td>
             `;
             tbodyUsuarios.appendChild(tr);
@@ -40,23 +57,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function cargarUsuarios() {
         try {
-            const resp = await fetch("/api/usuarios");
+            const resp = await fetch("/api/usuarios", { cache: "no-store" });
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
                 throw new Error(datos.mensaje || "Error al cargar usuarios.");
             }
 
-            renderizarTablaUsuarios(datos.usuarios || []);
+            const lista = datos.usuarios || [];
+            const estadoActualJSON = JSON.stringify(lista);
+
+            // redibuja la tabla si cambio algun dato o estado en la base de datos
+            if (estadoActualJSON !== ultimoEstadoJSON) {
+                ultimoEstadoJSON = estadoActualJSON;
+                renderizarTablaUsuarios(lista);
+            }
         } catch (error) {
             console.error("Error al consultar usuarios:", error);
-            tbodyUsuarios.innerHTML = `
-                <tr>
-                    <td colspan="4" style="text-align: center; padding: 1.25rem; color: #b42318;">
-                        No se pudieron cargar los usuarios desde la base de datos.
-                    </td>
-                </tr>
-            `;
+            if (!ultimoEstadoJSON) {
+                tbodyUsuarios.innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 1.25rem; color: #b42318;">
+                            No se pudieron cargar los usuarios desde la base de datos.
+                        </td>
+                    </tr>
+                `;
+            }
         }
     }
 
@@ -66,6 +92,11 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // Carga inicial y refresco automático en tiempo real
     cargarUsuarios();
     window.addEventListener("focus", cargarUsuarios);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) cargarUsuarios();
+    });
+    setInterval(cargarUsuarios, 3000);
 });
