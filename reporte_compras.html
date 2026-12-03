@@ -33,13 +33,13 @@
             <img class="logo" src="imagenes/logo-dolcetto-md.svg" alt="Dolcetto">
             <p class="nombre_negocio">Dolcetto Dulcería</p>
             <h2>Reporte de compras por rango</h2>
-            <p>Filtros: 2026-11-19 a 2026-11-19</p>
-            <p>Generado: 2026-11-19 15:30</p>
+            <p>Filtros: </p>
+            <p>Generado: </p>
         </section>
         <section class="intro cabecera_pagina" aria-labelledby="titulo_reportes">
             <div>
                 <h1 class="titulo_pagina" id="titulo_reportes">Reportes</h1>
-                <p class="subtitulo">Compras por rango · 19 de noviembre de 2026</p>
+                <p class="subtitulo">Compras por rango · </p>
             </div>
             <div class="acciones_cabecera">
                 <button class="boton_sec" id="btn_csv" type="button">Exportar CSV</button>
@@ -57,11 +57,11 @@
             <form class="form_reporte">
                 <div class="campo">
                     <label for="fecha_inicial">Fecha inicial</label>
-                    <input class="campo_texto" type="date" id="fecha_inicial" name="fecha_inicial" value="2026-11-19">
+                    <input class="campo_texto" type="date" id="fecha_inicial" name="fecha_inicial" >
                 </div>
                 <div class="campo">
                     <label for="fecha_final">Fecha final</label>
-                    <input class="campo_texto" type="date" id="fecha_final" name="fecha_final" value="2026-11-19">
+                    <input class="campo_texto" type="date" id="fecha_final" name="fecha_final" >
                 </div>
                 <button type="button" id="btn_limpiar" class="boton_sec">Limpiar</button>
                 <button class="boton_prin" type="submit">Aplicar</button>
@@ -70,12 +70,12 @@
         <section class="resumen resumen_reportes resumen_compras" aria-label="Resumen de compras">
             <article class="tarjeta resumen_dato">
                 <h2>Total de compras</h2>
-                <p class="dato_grande">$<span id="total_compras">1,740.00</span></p>
+                <p class="dato_grande">$<span id="total_compras"></span></p>
                 <p class="nota">MXN · Periodo seleccionado</p>
             </article>
             <article class="tarjeta resumen_dato">
                 <h2>Compras registradas</h2>
-                <p class="dato_grande"><span id="compras_reg">3</span></p>
+                <p class="dato_grande"><span id="compras_reg"></span></p>
                 <p class="nota">Documentos de compra</p>
             </article>
         </section>
@@ -95,13 +95,7 @@
                         </tr>
                     </thead>
                     <tbody id="cuerpo_reporte">
-                        <!-- FILA DE EJEMPLO: JavaScript la repetirá por cada registro -->
-                        <tr>
-                            <td class="col_folio">C-000031</td>
-                            <td class="col_fecha">2026-11-19</td>
-                            <td class="col_proveedor">Dulces del Valle</td>
-                            <td class="col_total al_derecha imp_rojo">$650.00</td>
-                        </tr>
+                     
                     </tbody>
                 </table>
             </div>
