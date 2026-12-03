@@ -112,6 +112,16 @@ document.addEventListener("DOMContentLoaded", () => {
         maximumFractionDigits: 2
     });
 
+    function escaparHTML(valor) {
+        return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[caracter]));
+    }
+
     function mostrarMensajeEnPantalla(elemento, texto, tipo = "error") {
         elemento.textContent = texto;
         elemento.classList.remove("oculto");
@@ -142,6 +152,47 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {
             return null;
         }
+    }
+
+    // Bloquea puntos decimales, signos negativos, letras y el 0 como primer dígito
+    function bloquearTeclasNoEnteras(evento, input) {
+        const teclasPermitidas = [
+            "Backspace",
+            "Delete",
+            "ArrowLeft",
+            "ArrowRight",
+            "Tab",
+            "Home",
+            "End"
+        ];
+
+        if (
+            teclasPermitidas.includes(evento.key) ||
+            ((evento.ctrlKey || evento.metaKey) && ["a", "c", "v", "x"].includes(evento.key.toLowerCase()))
+        ) {
+            return;
+        }
+
+        if (evento.key === "Enter") {
+            evento.preventDefault();
+            input.blur();
+            return;
+        }
+
+        if (!/^\d$/.test(evento.key)) {
+            evento.preventDefault();
+            return;
+        }
+
+        const todoSeleccionado =
+            input.selectionStart === 0 && input.selectionEnd === input.value.length;
+        if (evento.key === "0" && (input.value === "" || todoSeleccionado)) {
+            evento.preventDefault();
+        }
+    }
+
+    function limpiarEnteroPositivo(valor) {
+        return String(valor ?? "").replace(/\D/g, "").replace(/^0+/, "");
     }
 
     function mostrarPaso(numeroPaso) {
@@ -215,9 +266,9 @@ document.addEventListener("DOMContentLoaded", () => {
         ventas.forEach((v) => {
             const tr = document.createElement("tr");
             tr.innerHTML = `
-                <td>${v.folioFormateado}</td>
-                <td>${v.fecha_hora}</td>
-                <td>${v.cajero}</td>
+                <td>${escaparHTML(v.folioFormateado)}</td>
+                <td>${escaparHTML(v.fecha_hora)}</td>
+                <td>${escaparHTML(v.cajero)}</td>
                 <td>$${formatoMoneda.format(v.total)}</td>
                 <td>
                     <button type="button" class="btn-seleccionar" data-folio="${v.folio}">Seleccionar</button>
@@ -289,19 +340,30 @@ document.addEventListener("DOMContentLoaded", () => {
             const sinDisponibles = item.disponible <= 0;
 
             tr.innerHTML = `
-                <td class="col_codigo">${item.codigo_consulta}</td>
-                <td class="col_producto">${item.nombre}</td>
+                <td class="col_codigo">${escaparHTML(item.codigo_consulta)}</td>
+                <td class="col_producto">${escaparHTML(item.nombre)}</td>
                 <td class="col_cantidad">${item.vendido}</td>
                 <td class="col_cantidad">${item.ya_devuelto}</td>
                 <td class="col_cantidad">${item.disponible}</td>
                 <td class="col_cantidad">
                     <div class="control_cantidad">
                         <button type="button" class="btn-dev-menos" data-idx="${idx}" ${sinDisponibles ? "disabled" : ""} aria-label="Reducir cantidad">−</button>
-                        <span class="cant-dev-valor">${item.cantidadDevolver}</span>
+                        <input
+                            type="text"
+                            class="inp-cant-dev"
+                            data-idx="${idx}"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            value="${item.cantidadDevolver}"
+                            aria-label="Cantidad a devolver de ${escaparHTML(item.nombre)}"
+                            autocomplete="off"
+                            ${sinDisponibles ? "disabled" : ""}
+                            style="width: 2.5rem; height: 28px; text-align: center; font: inherit; font-weight: 600; border: 1px solid #e2c2be; border-radius: 6px; background: #fff; color: #3a1f1d; padding: 0 2px;"
+                        />
                         <button type="button" class="btn-dev-mas" data-idx="${idx}" ${sinDisponibles ? "disabled" : ""} aria-label="Aumentar cantidad">+</button>
                     </div>
                 </td>
-                <td class="col_total al_derecha">$${formatoMoneda.format(importeFila)}</td>
+                <td class="col_total al_derecha importe-ajustado-fila" data-idx="${idx}">$${formatoMoneda.format(importeFila)}</td>
                 <td class="col_motivo">
                     <select class="campo_texto sel-motivo-dev" data-idx="${idx}" ${sinDisponibles ? "disabled" : ""}>
                         <option value="producto_danado" ${item.motivo === "producto_danado" ? "selected" : ""}>Producto dañado</option>
@@ -315,7 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         type="text"
                         placeholder="Escribe el motivo"
                         maxlength="120"
-                        value="${item.motivoOtro}"
+                        value="${escaparHTML(item.motivoOtro)}"
                         style="display: ${item.motivo === "otro" ? "block" : "none"}; margin-top: 0.4rem;"
                         ${sinDisponibles ? "disabled" : ""}
                     />
@@ -395,7 +457,7 @@ document.addEventListener("DOMContentLoaded", () => {
         seleccionarVenta(btnSel.dataset.folio);
     });
 
-    // Eventos Paso 2
+    // Eventos Paso 2 (botones − / + y escritura directa de cantidad)
     tbodyDetalle.addEventListener("click", (e) => {
         const btnMenos = e.target.closest(".btn-dev-menos");
         if (btnMenos) {
@@ -429,6 +491,32 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    tbodyDetalle.addEventListener("focusin", (e) => {
+        const inpCant = e.target.closest(".inp-cant-dev");
+        if (!inpCant) return;
+        if (inpCant.value === "0") {
+            inpCant.value = "";
+        } else {
+            inpCant.select();
+        }
+    });
+
+    tbodyDetalle.addEventListener("keydown", (e) => {
+        const inpCant = e.target.closest(".inp-cant-dev");
+        if (!inpCant) return;
+        bloquearTeclasNoEnteras(e, inpCant);
+    });
+
+    tbodyDetalle.addEventListener("focusout", (e) => {
+        const inpCant = e.target.closest(".inp-cant-dev");
+        if (!inpCant) return;
+        const idx = Number(inpCant.dataset.idx);
+        const item = renglonesDevolucion[idx];
+        if (item) {
+            inpCant.value = String(item.cantidadDevolver);
+        }
+    });
+
     tbodyDetalle.addEventListener("change", (e) => {
         const sel = e.target.closest(".sel-motivo-dev");
         if (!sel) return;
@@ -447,6 +535,47 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     tbodyDetalle.addEventListener("input", (e) => {
+        const inpCant = e.target.closest(".inp-cant-dev");
+        if (inpCant) {
+            const idx = Number(inpCant.dataset.idx);
+            const item = renglonesDevolucion[idx];
+            if (!item) return;
+
+            let limpio = limpiarEnteroPositivo(inpCant.value);
+
+            if (limpio !== "") {
+                let numero = Number(limpio);
+                if (numero > item.disponible) {
+                    numero = item.disponible;
+                    limpio = String(item.disponible);
+                    mostrarMensajeEnPantalla(
+                        msjErrorDev,
+                        "La cantidad supera lo vendido menos las devoluciones anteriores.",
+                        "error"
+                    );
+                } else {
+                    ocultarMensaje(msjErrorDev);
+                }
+                item.cantidadDevolver = numero;
+            } else {
+                item.cantidadDevolver = 0;
+                ocultarMensaje(msjErrorDev);
+            }
+
+            inpCant.value = limpio;
+
+            const celdaImporte = tbodyDetalle.querySelector(
+                `.importe-ajustado-fila[data-idx="${idx}"]`
+            );
+            if (celdaImporte) {
+                const importeFila = Number((item.cantidadDevolver * item.precio_unitario).toFixed(2));
+                celdaImporte.textContent = `$${formatoMoneda.format(importeFila)}`;
+            }
+
+            actualizarTotalesPaso2();
+            return;
+        }
+
         const inp = e.target.closest(".inp-motivo-otro");
         if (!inp) return;
         const idx = Number(inp.dataset.idx);
