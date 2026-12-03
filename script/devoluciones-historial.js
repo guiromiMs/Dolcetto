@@ -193,7 +193,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     td.textContent = texto ?? '';
     return td;
-
   };
 
   async function solicitarJSON(url) {
@@ -207,11 +206,9 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       datos = await respuesta.json();
     } catch {
-
       throw new Error(
         'El servidor devolvió una respuesta que no es válida'
       );
-
     }
     if (!respuesta.ok || datos.ok === false) {
       throw new Error(
@@ -219,7 +216,6 @@ document.addEventListener('DOMContentLoaded', () => {
       );
     }
     return datos;
-
   }
 
   // filtros
@@ -257,8 +253,8 @@ document.addEventListener('DOMContentLoaded', () => {
       String(LIMITE_POR_PAGINA)
     );
     return filtros;
-
   }
+
   function mostrarCargando() {
     tbody.replaceChildren();
     const fila = document.createElement('tr');
@@ -269,7 +265,6 @@ document.addEventListener('DOMContentLoaded', () => {
     celda.colSpan = 8;
     fila.appendChild(celda);
     tbody.appendChild(fila);
-
   }
 
   function mostrarError(mensaje) {
@@ -292,8 +287,8 @@ document.addEventListener('DOMContentLoaded', () => {
     enlace.dataset.accion = accion;
     enlace.dataset.folio = String(folio);
     return enlace;
-
   }
+
   function pintarTabla(devoluciones) {
     tbody.replaceChildren();
     if (!devoluciones.length) {
@@ -375,14 +370,11 @@ document.addEventListener('DOMContentLoaded', () => {
         )
       );
 
-
       fila.appendChild(acciones);
-
       tbody.appendChild(fila);
-
     });
-
   }
+
   function pintarPaginacion(info) {
     const pagina = Number(info.pagina || 1);
     const totalPaginas = Number(
@@ -390,7 +382,6 @@ document.addEventListener('DOMContentLoaded', () => {
     );
 
     paginacion.replaceChildren();
-
 
     const crearBoton = (
       texto,
@@ -417,6 +408,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       return enlace;
     };
+
     // Btnanterior
     paginacion.appendChild(
       crearBoton(
@@ -513,7 +505,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (datoImporte) {
         datoImporte.textContent = '0.00';
-
       }
       pintarPaginacion({
         pagina: 1,
@@ -524,6 +515,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   }
+
   async function obtenerDetalle(folio) {
     const datos = await solicitarJSON(
       `/api/devoluciones/historial/${encodeURIComponent(folio)}`
@@ -534,13 +526,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function mostrarDetalleModal(devolucion) {
     // Agregar los estilos solamente una vez
     if (!document.getElementById('estilos-modal-devolucion')) {
-
       const estilo = document.createElement('style');
-
       estilo.id = 'estilos-modal-devolucion';
-
       estilo.textContent = `
-
         .modal-devolucion {
           width: min(760px, calc(100% - 28px));
           max-width: 760px;
@@ -745,7 +733,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         @media (max-width: 550px) {
-
           .modal-dev-encabezado,
           .modal-dev-contenido {
             padding: 20px;
@@ -785,9 +772,7 @@ document.addEventListener('DOMContentLoaded', () => {
     `).join('');
 
     const modal = document.createElement('dialog');
-
     modal.className = 'modal-devolucion';
-
     modal.setAttribute(
       'aria-labelledby',
       'titulo-modal-devolucion'
@@ -883,6 +868,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
       </div>
     `;
+
     // Agregar modal al documento
     document.body.appendChild(modal);
     // Función para cerrar la ventana
@@ -906,15 +892,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }, { once: true });
     modal.showModal();
   }
+
   form.addEventListener('submit', (evento) => {
     evento.preventDefault();
     if (!validarFiltrosSeleccionados()) return;
     paginaActual = 1;
     cargarHistorial();
   });
+
   // LIMPIAR FILTROS
   form.addEventListener('reset', () => {
     ocultarMensajeFiltro();
+    if (window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
     window.setTimeout(() => {
       paginaActual = 1;
       cargarHistorial();
@@ -922,7 +913,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   paginacion.addEventListener('click', (evento) => {
-
     const enlace = evento.target.closest(
       'a[data-pagina]'
     );
@@ -951,17 +941,25 @@ document.addEventListener('DOMContentLoaded', () => {
       if (accion === 'detalle') {
         const devolucion = await obtenerDetalle(folio);
         mostrarDetalleModal(devolucion);
-
       }
-
       // REIMPRIMIR
+  // REIMPRIMIR
       else if (accion === 'reimprimir') {
-        // Funcionalidad pendiente JOSEFAVIOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO
-        return;
+        const devolucion = await obtenerDetalle(folio);
+        window.TicketDolcetto?.imprimirDevolucion(devolucion, { esReimpresion: true });
       }
     } catch (error) {
       window.alert(error.message);
     }
   });
+
+  // Si viene ?folio= desde inicio_admin.html, activa el filtro y escribe el folio en automático
+  const paramsUrl = new URLSearchParams(window.location.search);
+  const folioUrl = (paramsUrl.get('folio') || '').trim();
+  if (folioUrl && chkFolio && inputFolio) {
+    chkFolio.checked = true;
+    inputFolio.value = folioUrl;
+  }
+
   cargarHistorial();
 });

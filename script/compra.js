@@ -19,7 +19,7 @@ try {
 
 // Líneas de la compra en pantalla: { id, codigo, nombre, cantidad, costo }
 let lineas = [];
-let guardando = false; 
+let guardando = false;
 
 function crear(etiqueta, clase, texto) {
   const elemento = document.createElement(etiqueta);
@@ -43,9 +43,11 @@ function ahoraTexto() {
 function formatoNumero(n) {
   return Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
 function dinero(n) {
   return '$' + formatoNumero(n);
 }
+
 // Convierte lo que escribió el usuario en número; NaN si no es válido
 function aNumero(texto) {
   const limpio = String(texto).replace(/[$,\s]/g, '');
@@ -62,10 +64,12 @@ function actualizarTotal() {
   const centavos = lineas.reduce((suma, l) => suma + Math.round(importeLinea(l) * 100), 0);
   totalCompra.textContent = formatoNumero(centavos / 100);
 }
-// mensaje
+
+// Mensaje
 const mensaje = document.createElement('p');
 mensaje.className = 'msj_error';
 mensaje.setAttribute('role', 'alert');
+
 function mostrarMensaje(texto, tipo) {
   mensaje.textContent = texto;
   mensaje.style.color = tipo === 'ok' ? '#356F4B' : '';
@@ -74,6 +78,7 @@ function mostrarMensaje(texto, tipo) {
     document.querySelector('.barra_total').before(mensaje);
   }
 }
+
 function quitarMensaje() {
   mensaje.remove();
 }
@@ -98,16 +103,17 @@ async function cargarFolio() {
     campoFolio.value = '';
   }
 }
-//tabla detalles
+
+// Tabla detalles
 function cambiarCantidad(linea, nueva) {
   if (nueva < 1) {
-   
     lineas = lineas.filter((l) => l !== linea);
   } else {
     linea.cantidad = Math.min(nueva, 1000000);
   }
   dibujarTabla();
 }
+
 function crearFila(linea) {
   const fila = document.createElement('tr');
   const celdaImporte = crear('td', 'col_total al_derecha', dinero(importeLinea(linea)));
@@ -176,6 +182,7 @@ function crearFila(linea) {
   );
   return fila;
 }
+
 function dibujarTabla() {
   cuerpo.innerHTML = '';
   const sinProductos = lineas.length === 0;
@@ -197,6 +204,7 @@ function dibujarTabla() {
 
   actualizarTotal();
 }
+
 // Agrega el producto con cantidad 1, o suma 1 si ya estaba en la compra
 function agregarProducto(producto) {
   const existente = lineas.find((l) => l.id === producto.id);
@@ -269,6 +277,7 @@ formDetalle.addEventListener('submit', async (evento) => {
     mostrarMensaje('No se pudo conectar con el servidor');
   }
 });
+
 // Sugerencias mientras se escribe el nombre
 const listaSugerencias = document.createElement('datalist');
 listaSugerencias.id = 'sugerencias_producto';
@@ -296,7 +305,7 @@ campoNombre.addEventListener('input', () => {
     try {
       const respuesta = await fetch('/api/compras/productos?' + new URLSearchParams({ busqueda: texto }));
       const datos = await respuesta.json();
-      if (miBusqueda !== numeroBusqueda) return; 
+      if (miBusqueda !== numeroBusqueda) return;
       listaSugerencias.innerHTML = '';
       (datos.productos || []).forEach((p) => {
         const opcion = document.createElement('option');
@@ -305,12 +314,12 @@ campoNombre.addEventListener('input', () => {
         listaSugerencias.appendChild(opcion);
       });
     } catch (e) {
-      
+
     }
   }, 250);
 });
 
-// confirma compra
+// Confirma compra
 botonConfirmar.addEventListener('click', async () => {
   if (guardando || lineas.length === 0) return;
   quitarMensaje();
@@ -358,6 +367,24 @@ botonConfirmar.addEventListener('click', async () => {
       return;
     }
 
+    // Arma los datos del ticket antes de limpiar la pantalla
+    const compraParaTicket = {
+      folioFormateado: datos.folio_texto,
+      proveedor: campoProveedor.value.trim(),
+      fecha: campoFecha.value || ahoraTexto(),
+      total: datos.total,
+      items: lineas.map((l) => ({
+        cantidad: l.cantidad,
+        nombre: l.nombre,
+        costo_unitario: aNumero(l.costo),
+        subtotal: importeLinea(l)
+      }))
+    };
+
+    window.dispatchEvent(new CustomEvent('dolcetto:compra-completada', {
+      detail: compraParaTicket
+    }));
+
     // Compra guardada: se limpia la pantalla para la siguiente
     lineas = [];
     campoProveedor.value = '';
@@ -379,6 +406,7 @@ botonConfirmar.addEventListener('click', async () => {
     botonConfirmar.disabled = lineas.length === 0;
   }
 });
+
 // Precarga el producto si se llega desde una alerta de inventario bajo
 async function precargarProductoDesdeUrl() {
   const paramsUrl = new URLSearchParams(window.location.search);

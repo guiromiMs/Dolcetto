@@ -1,14 +1,13 @@
 const db = require('./db/conexion');
 
 /**
- * Lista todos los usuarios activos en SQLite para mostrarlos en usuario.html.
+ * Lista todos los usuarios registrados en SQLite (activos e inactivos) para usuario.html.
  */
 function listarUsuarios() {
   return db
     .prepare(
       `SELECT id, usuario, nombre_completo, rol, activo
       FROM USUARIOS
-      WHERE activo = 1
       ORDER BY id ASC`
     )
     .all();

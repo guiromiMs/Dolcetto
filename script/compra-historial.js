@@ -648,6 +648,9 @@ formFiltros.addEventListener('submit', (evento) => {
 
 formFiltros.addEventListener('reset', () => {
   quitarMensaje();
+  if (window.location.search) {
+    window.history.replaceState({}, '', window.location.pathname);
+  }
   paginaActual = 1;
   setTimeout(cargarCompras, 0); // en el evento reset los campos todavia no se han limpiado
 });
@@ -660,6 +663,14 @@ paginacion.addEventListener('click', (evento) => {
   paginaActual = Number(enlace.dataset.pagina);
   cargarCompras();
 });
+
+// Aplicar filtro automático si viene ?folio= desde inicio_admin.html
+const paramsUrl = new URLSearchParams(window.location.search);
+const folioUrl = (paramsUrl.get('folio') || '').trim();
+if (folioUrl && chkFolio && campoFolio) {
+  chkFolio.checked = true;
+  campoFolio.value = folioUrl;
+}
 
 cargarProveedores();
 cargarCompras();

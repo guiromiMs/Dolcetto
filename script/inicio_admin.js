@@ -73,9 +73,9 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
             return `historial_ventas.html?folio=${encodeURIComponent(folioTexto)}`;
         }
         if (mov.tipo === "Compra") {
-            return "compra_historial.html";
+            return `compra_historial.html?folio=${encodeURIComponent(folioTexto)}`;
         }
-        return "devolucion_historial.html";
+        return `devolucion_historial.html?folio=${encodeURIComponent(folioTexto)}`;
     }
 
     //Sobrescribe el .textContent de los 4 <span> superiores con los totales reales

@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="estilos/estilos.css">
     <script src="script/devoluciones-historial.js" defer></script>
+    <script src="script/ticket_impresion.js" defer></script>
     <script src="script/sesion.js" defer></script>
 </head>
 <body>
@@ -98,13 +99,13 @@
             <article class="tarjeta tarj_dato resumen_dato">
                 <div>
                     <h2>Devoluciones registradas</h2>
-                    <p class="dato_grande"><span id="devs_registradas">1</span></p>
+                    <p class="dato_grande"><span id="devs_registradas"></span></p>
                 </div>
             </article>
             <article class="tarjeta tarj_dato resumen_dato">
                 <div>
                     <h2>Importe devuelto</h2>
-                    <p class="dato_grande">$<span id="importe_devuelto">45.00</span></p>
+                    <p class="dato_grande">$<span id="importe_devuelto"></span></p>
                 </div>
             </article>
         </section>
@@ -128,20 +129,7 @@
                         </tr>
                     </thead>
                     <tbody id="cuerpo_devoluciones">
-                        <!-- FILA DE EJEMPLO: JavaScript la repetirá por cada registro -->
-                        <tr>
-                            <td class="col_folio">D-000012</td>
-                            <td class="col_fecha">2026-11-19 16:10</td>
-                            <td class="col_folio">V-000124</td>
-                            <td class="col_usuario">admin</td>
-                            <td class="col_unidades al_derecha">1</td>
-                            <td class="col_total al_derecha">$45.00</td>
-                            <td class="col_motivo">Producto dañado</td>
-                            <td class="col_acciones">
-                                <a class="enlace_accion" href="#">Ver detalle</a>
-                                <span> · </span>
-                                <a class="enlace_accion" href="#">Reimprimir</a>
-                            </td>
+                        
                         </tr>
                     </tbody>
                 </table>

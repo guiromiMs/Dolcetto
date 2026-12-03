@@ -3,15 +3,14 @@ const db = require('./db/conexion');
 const POR_PAGINA_VENTAS = 10;
 
 /**
- * Devuelve los usuarios que han registrado ventas o están activos para el select de cajeros.
+ * Devuelve únicamente los usuarios con rol "operador" (activos e inactivos) para el select de cajeros.
  */
 function listarCajerosVentas() {
   const filas = db
     .prepare(
-      `SELECT DISTINCT u.id, u.usuario, u.nombre_completo
+      `SELECT DISTINCT u.id, u.usuario, u.nombre_completo, u.rol, u.activo
        FROM USUARIOS u
-       LEFT JOIN VENTAS v ON v.usuario_id = u.id
-       WHERE u.activo = 1 OR v.folio IS NOT NULL
+       WHERE LOWER(TRIM(u.rol)) = 'operador'
        ORDER BY u.nombre_completo ASC`
     )
     .all();
@@ -19,7 +18,9 @@ function listarCajerosVentas() {
   return filas.map((f) => ({
     id: f.id,
     usuario: f.usuario,
-    nombre: f.nombre_completo
+    nombre: f.nombre_completo,
+    rol: f.rol,
+    activo: f.activo
   }));
 }
 
@@ -146,7 +147,8 @@ function listarVentas(filtros = {}) {
     totalPaginas
   };
 }
-//ver detalles
+
+// Ver detalles
 function obtenerDetalleVenta(folioInput) {
   const limpio = String(folioInput || '').trim().replace(/^v-?/i, '');
   const folio = Number.parseInt(limpio, 10);
@@ -227,5 +229,9 @@ function obtenerDetalleVenta(folioInput) {
     }
   };
 }
+
 module.exports = {
-  listarCajerosVentas,listarVentas,obtenerDetalleVenta};
+  listarCajerosVentas,
+  listarVentas,
+  obtenerDetalleVenta
+};

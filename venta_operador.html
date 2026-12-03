@@ -7,6 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="estilos/estilos.css">
     <script src="script/sesion.js" defer></script>
+    <script src="script/ticket_impresion.js" defer></script>
     <script src="script/venta_operador.js" defer></script> <!-- AGREGUÉ GABRIELA-->
   </head>
   <body>
@@ -25,7 +26,7 @@
       </nav>
 
       <div class="cuenta">
-        <span class="chip_usuario">carlos · Operador</span>
+        <span class="chip_usuario"> · Operador</span>
         <a class="boton_sec" href="#">Cerrar sesión</a>
       </div>
       </div>
@@ -38,7 +39,7 @@
         <section class="panel-productos">
           <div class="dol_filtros">
             <div class="dol_campo">
-              <label for="codigo">Código de barras / QR</label>
+              <label for="codigo">Código de barras</label>
               <input type="text" id="codigo" class="input-texto" placeholder="Escanear código"/>
               <small class="dol_ayuda">Escanea o escribe el código y presiona Enter</small>
             </div>
@@ -69,15 +70,6 @@
           <h2 class="subtitulo-productos">Productos</h2>
 
           <div class="rejilla-productos">
-            <article class="tarjeta-producto">
-              <div class="foto-producto">
-                <img src="imagenes/" alt="Cacahuates" />
-              </div>
-              <span class="codigo-prod">(CODIGO) </span>
-              <h3>Cacahuates</h3>
-              <p class="stock">20 disponibles</p>
-              <strong class="precio">$00.00</strong>
-            </article>
 
           </div>
         </section>

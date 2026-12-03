@@ -39,7 +39,7 @@
         <section class="intro" aria-labelledby="titulo_inicio">
             <div>
                 <h1 class="titulo_pagina" id="titulo_inicio">Buenos días, Admin</h1>
-                <p class="subtitulo">Este es el resumen de lo que ocurre hoy en Dolcetto.</p>
+                <p class="subtitulo">Este es el resumen de lo que ocurre hoy en Dolcetto</p>
             </div>
         </section>
 
@@ -49,28 +49,28 @@
                 <span class="icono_dato icono_rojo" aria-hidden="true">$</span>
                 <div>
                     <h2>Ventas de hoy</h2>
-                    <p class="dato_grande">$<span id="ventas_hoy">8,000.00</span></p>
+                    <p class="dato_grande">$<span id="ventas_hoy"></span></p>
                 </div>
             </article>
             <article class="tarjeta tarj_dato">
                 <span class="icono_dato icono_durazno" aria-hidden="true">▤</span>
                 <div>
                     <h2>Tickets de venta emitidos</h2>
-                    <p class="dato_grande"><span id="tickets_emitidos">12</span></p>
+                    <p class="dato_grande"><span id="tickets_emitidos"></span></p>
                 </div>
             </article>
             <article class="tarjeta tarj_dato">
                 <span class="icono_dato icono_verde" aria-hidden="true">#</span>
                 <div>
                     <h2>Productos activos</h2>
-                    <p class="dato_grande"><span id="productos_activos">123</span></p>
+                    <p class="dato_grande"><span id="productos_activos"></span></p>
                 </div>
             </article>
             <article class="tarjeta tarj_dato">
                 <span class="icono_dato icono_ambar" aria-hidden="true">!</span>
                 <div>
                     <h2>Alertas de stock bajo</h2>
-                    <p class="dato_grande"><span id="alertas_stock">1</span></p>
+                    <p class="dato_grande"><span id="alertas_stock"></span></p>
                 </div>
             </article>
         </section>
@@ -96,16 +96,7 @@
                                 <th class="col_accion" scope="col"></th>
                             </tr>
                         </thead>
-                        <tbody id="cuerpo_movimientos"> <!-- tabla guardada en inicio_admin.js como const tbodyMovimientos-->
-                            <!-- FILA DE EJEMPLO: JavaScript la repetirá por cada registro -->
-                            <tr>
-                                <td class="col_folio">V-0042</td>
-                                <td class="col_tipo"><span class="chip chip_ok">Venta</span></td>
-                                <td class="col_usuario">Ana Lisa Meltrozo</td>
-                                <td class="col_fecha">2026-11-22 09:18</td>
-                                <td class="col_total al_derecha">$1,000.00</td>
-                                <td class="col_accion"><a class="enlace_flecha" href="historial_ventas.html" aria-label="Ver detalle de V-0042">›</a></td>
-                            </tr>
+                        <tbody id="cuerpo_movimientos"> <!-- tabla guardada en inicio_admin.js como const tbodyMovimientos-->            
                         </tbody>
                     </table>
                 </div>
@@ -130,13 +121,6 @@
                             </tr>
                         </thead>
                         <tbody id="cuerpo_inv_bajo"> <!-- tabla guardada en inicio_admin.js como const const tbodyInvBajo-->
-                            <!-- FILA DE EJEMPLO: JavaScript la repetirá por cada registro -->
-                            <tr>
-                                <td class="col_codigo">DUL-0184</td>
-                                <td class="col_producto">Mangitos enchilados</td>
-                                <td class="col_existencia"><span class="chip chip_bajo">4 pzas.</span></td>
-                                <td class="col_compra"><a class="boton_prin boton_compra" href="compra.html">Registrar compra</a></td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>

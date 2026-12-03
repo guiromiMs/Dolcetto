@@ -7,6 +7,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="estilos/estilos.css" />
   <script src="script/sesion.js" defer></script>
+  <script src="script/ticket_impresion.js" defer></script>
   <script src="script/devolucion_operador.js" defer></script> <!-- AGREGUÉ GABRIELA-->
 </head>
 <body>
@@ -25,7 +26,7 @@
     </nav>
 
     <div class="cuenta">
-      <span class="chip_usuario">carlos · Operador</span>
+      <span class="chip_usuario"> · Operador</span>
       <a class="boton_sec" href="#">Cerrar sesión</a>
     </div>
     </div>
@@ -51,7 +52,7 @@
 
         <div class="dol_campo">
           <label for="fecha-venta">Fecha de venta</label>
-          <input type="date" id="fecha-venta" class="input-form"/> <!-- QUITE value="2026-11-19" GABRIELA-->
+          <input type="date" id="fecha-venta" class="input-form"/>
         </div>
 
         <button type="submit" class="btn-primario">
@@ -78,15 +79,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>folio 12344</td>
-              <td>2026-11-19 3:35</td>
-              <td>carlos</td>
-              <td>$110.00</td>
-              <td>
-                <button type="button" class="btn-seleccionar">Seleccionar</button>
-              </td>
-            </tr>
+           
           </tbody>
         </table>
       </div>

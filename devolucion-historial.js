@@ -127,10 +127,10 @@ function listarDevoluciones({
   // Resumen de devoluciones.
   const resumen = db.prepare(
     `SELECT
-       COUNT(*) AS devoluciones_registradas,
-       COALESCE(SUM(d.total_devuelto), 0) AS importe_devuelto
-     FROM DEVOLUCIONES d
-     ${whereSQL}`
+      COUNT(*) AS devoluciones_registradas,
+      COALESCE(SUM(d.total_devuelto), 0) AS importe_devuelto
+    FROM DEVOLUCIONES d
+    ${whereSQL}`
   ).get(...parametros);
   const totalRegistros = Number(
     resumen?.devoluciones_registradas || 0
@@ -146,27 +146,27 @@ function listarDevoluciones({
   // Consultar devoluciones
   const filas = db.prepare(
     `SELECT
-       d.folio,
-       d.fecha_hora,
-       d.venta_folio,
-       u.usuario AS usuario,
-       COALESCE(SUM(dd.cantidad), 0) AS unidades,
-       d.total_devuelto AS importe_ajustado,
-       d.motivo
-     FROM DEVOLUCIONES d
-     JOIN USUARIOS u ON u.id = d.usuario_id
-     LEFT JOIN DETALLE_DEVOLUCIONES dd
-       ON dd.devolucion_folio = d.folio
-     ${whereSQL}
-     GROUP BY
-       d.folio,
-       d.fecha_hora,
-       d.venta_folio,
-       u.usuario,
-       d.total_devuelto,
-       d.motivo
-     ORDER BY d.folio DESC
-     LIMIT ? OFFSET ?`
+      d.folio,
+      d.fecha_hora,
+      d.venta_folio,
+      u.usuario AS usuario,
+      COALESCE(SUM(dd.cantidad), 0) AS unidades,
+      d.total_devuelto AS importe_ajustado,
+      d.motivo
+    FROM DEVOLUCIONES d
+    JOIN USUARIOS u ON u.id = d.usuario_id
+    LEFT JOIN DETALLE_DEVOLUCIONES dd
+      ON dd.devolucion_folio = d.folio
+    ${whereSQL}
+    GROUP BY
+      d.folio,
+      d.fecha_hora,
+      d.venta_folio,
+      u.usuario,
+      d.total_devuelto,
+      d.motivo
+    ORDER BY d.folio DESC
+    LIMIT ? OFFSET ?`
   ).all(...parametros, tamPagina, offset);
 
   // Dar formato a los registros
@@ -225,13 +225,13 @@ function obtenerDetalleDevolucion(folioInput) {
   //consultar encabezado de devolucion
   const devolucion = db.prepare(
     `SELECT
-       d.folio,
-       d.fecha_hora,
-       d.venta_folio,
-       u.usuario AS usuario,
-       u.nombre_completo AS nombre_usuario,
-       d.motivo,
-       d.total_devuelto
+      d.folio,
+      d.fecha_hora,
+      d.venta_folio,
+      u.usuario AS usuario,
+      u.nombre_completo AS nombre_usuario,
+      d.motivo,
+      d.total_devuelto
      FROM DEVOLUCIONES d
      JOIN USUARIOS u ON u.id = d.usuario_id
      WHERE d.folio = ?`
