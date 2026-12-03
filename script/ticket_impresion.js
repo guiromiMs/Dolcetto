@@ -1,9 +1,10 @@
 (() => {
     const CONFIG_NEGOCIO = {
         nombre: "DOLCETTO",
+        logo: "imagenes/logo-dolcetto-md.svg",
         domicilio: "Av. Principal #120, Col. Centro",
         telefono: "669 123 4567",
-        rfc: "XAXX010101000", // RFC genérico temporal; déjalo en "" si prefieres ocultarlo
+        rfc: "XAXX010101000",
         mensajePie: "¡Gracias por su preferencia!"
     };
 
@@ -31,6 +32,14 @@
     }
 
     function construirEncabezado(tituloDocumento, esReimpresion) {
+        const rutaLogo = CONFIG_NEGOCIO.logo
+            ? new URL(CONFIG_NEGOCIO.logo, window.location.href).href
+            : "";
+
+        const bloqueLogo = rutaLogo
+            ? `<img class="logo-ticket" src="${escaparHTML(rutaLogo)}" alt="${escaparHTML(CONFIG_NEGOCIO.nombre)}" />`
+            : "";
+
         const lineaRfc = CONFIG_NEGOCIO.rfc
             ? `<div>RFC: ${escaparHTML(CONFIG_NEGOCIO.rfc)}</div>`
             : "";
@@ -41,6 +50,7 @@
 
         return `
             <div class="centro encabezado">
+                ${bloqueLogo}
                 <div class="marca">${escaparHTML(CONFIG_NEGOCIO.nombre)}</div>
                 <div>${escaparHTML(CONFIG_NEGOCIO.domicilio)}</div>
                 <div>Tel: ${escaparHTML(CONFIG_NEGOCIO.telefono)}</div>
@@ -103,6 +113,14 @@
                     }
                     .centro { text-align: center; }
                     .encabezado div { margin-bottom: 2px; }
+                    .logo-ticket {
+                        display: block;
+                        max-width: 38mm;
+                        max-height: 18mm;
+                        margin: 0 auto 4px auto;
+                        object-fit: contain;
+                        filter: grayscale(100%);
+                    }
                     .marca {
                         font-size: 16px;
                         font-weight: 700;
@@ -262,7 +280,69 @@
         imprimirHTML(html);
     }
 
-    // Impresión automática al cobrar en caja o registrar una devolución
+    function imprimirCompra(compra, opciones = {}) {
+        if (!compra) return;
+
+        const folio = compra.folioFormateado || `C-${String(compra.folio || "").padStart(4, "0")}`;
+        const proveedor = compra.proveedor || compra.proveedor_nombre || "—";
+        const fecha = formatearFecha(compra.fecha || compra.fecha_hora);
+        const factura = compra.factura || compra.folio_factura || "";
+        const notas = compra.notas || "";
+
+        const itemsNormalizados = (compra.items || compra.productos || compra.detalles || []).map((item) => {
+            const cantidad = Number(item.cantidad || 0);
+            const precioUnitario = Number(item.costo_unitario ?? item.costo ?? item.precio_unitario ?? 0);
+            const importe = Number(item.subtotal ?? item.importe ?? (cantidad * precioUnitario));
+            return {
+                cantidad,
+                nombre: item.nombre || item.producto || "Producto",
+                precio_unitario: precioUnitario,
+                importe
+            };
+        });
+
+        const filaFactura = factura
+            ? `<div><span>Factura:</span><span>${escaparHTML(factura)}</span></div>`
+            : "";
+
+        const bloqueNotas = notas
+            ? `<div class="motivo"><strong>Notas:</strong> ${escaparHTML(notas)}</div>`
+            : "";
+
+        const html = `
+            ${construirEncabezado("COMPROBANTE DE COMPRA", Boolean(opciones.esReimpresion))}
+            <div class="datos">
+                <div><span>Folio:</span><strong>${escaparHTML(folio)}</strong></div>
+                <div><span>Proveedor:</span><span>${escaparHTML(proveedor)}</span></div>
+                <div><span>Fecha:</span><span>${escaparHTML(fecha)}</span></div>
+                ${filaFactura}
+            </div>
+            ${bloqueNotas}
+            <div class="linea"></div>
+            <table>
+                <thead>
+                    <tr>
+                        <th class="col-cant">Cant</th>
+                        <th class="col-desc">Producto</th>
+                        <th class="col-num">Costo</th>
+                        <th class="col-num">Subt.</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${construirFilasProductos(itemsNormalizados)}
+                </tbody>
+            </table>
+            <div class="linea"></div>
+            <div class="totales">
+                <div class="total-final"><span>TOTAL COMPRA:</span><span>${formatearDinero(compra.total)}</span></div>
+            </div>
+            <div class="linea"></div>
+            <div class="centro pie">Entrada registrada en inventario.</div>
+        `;
+
+        imprimirHTML(html);
+    }
+
     window.addEventListener("dolcetto:venta-completada", (e) => {
         imprimirVenta(e.detail, { esReimpresion: false });
     });
@@ -271,8 +351,13 @@
         imprimirDevolucion(e.detail, { esReimpresion: false });
     });
 
+    window.addEventListener("dolcetto:compra-completada", (e) => {
+        imprimirCompra(e.detail, { esReimpresion: false });
+    });
+
     window.TicketDolcetto = {
         imprimirVenta,
-        imprimirDevolucion
+        imprimirDevolucion,
+        imprimirCompra
     };
 })();
