@@ -1,12 +1,14 @@
 const db = require('./db/conexion');
 
 const MAX_LINEAS = 100; // productos distintos por compra
-const MAX_CANTIDAD = 1000000; // piezas por linea
-const MAX_COSTO = 100000; // costo unitario maximo
+const MAX_CANTIDAD = 10000; // piezas por linea
+const MAX_COSTO = 10000; // costo unitario maximo
+
 // El error lleva el codigo HTTP que debe responder el servidor (400 por omision)
 function error(mensaje, campo, status) {
   return { ok: false, mensaje, campo: campo || null, status: status || 400 };
 }
+
 function formatoFolio(folio) {
   return 'C-' + String(folio).padStart(4, '0');
 }
@@ -26,21 +28,25 @@ function siguienteFolio() {
   const folio = ultimo + 1;
   return { ok: true, folio, folio_texto: formatoFolio(folio) };
 }
+
 const CAMPOS_PRODUCTO = `
   id, codigo_consulta AS codigo, nombre, precio, cantidad AS existencia, estado,
   (SELECT d.costo_unitario FROM DETALLE_COMPRAS d
     WHERE d.producto_id = PRODUCTOS.id ORDER BY d.id DESC LIMIT 1) AS ultimo_costo`;
 
-//busca un producto por su codigo exacto
+// Busca un producto por su codigo exacto (insensible a mayúsculas/minúsculas)
 function buscarProductoPorCodigo(codigo) {
   const texto = String(codigo || '').trim();
-  if (!texto) return error('Escribe o escanea un código.', 'codigo');
+  if (!texto) return error('Escribe o escanea un código', 'codigo');
+  if (texto.length > 20) {
+    return error('El código de producto no puede tener más de 20 caracteres', 'codigo');
+  }
   const producto = db
-    .prepare(`SELECT ${CAMPOS_PRODUCTO} FROM PRODUCTOS WHERE codigo_consulta = ?`)
+    .prepare(`SELECT ${CAMPOS_PRODUCTO} FROM PRODUCTOS WHERE codigo_consulta = ? COLLATE NOCASE`)
     .get(texto);
-  if (!producto) return error(`No existe ningún producto con el código ${texto}.`, 'codigo', 404);
+  if (!producto) return error(`No existe ningún producto con el código ${texto}`, 'codigo', 404);
   if (producto.estado !== 'activo') {
-    return error(`El producto "${producto.nombre}" está inactivo.`, 'codigo', 409);
+    return error(`El producto "${producto.nombre}" está inactivo`, 'codigo', 409);
   }
   return { ok: true, producto };
 }
@@ -57,37 +63,40 @@ function buscarProductos(busqueda) {
          AND (nombre LIKE ? ESCAPE '\\' OR codigo_consulta LIKE ? ESCAPE '\\')
        ORDER BY nombre
        LIMIT 8`
-    ).all(patron, patron);
+    )
+    .all(patron, patron);
   return { ok: true, productos };
 }
 
 function registrarCompra(datos) {
   datos = datos || {};
-//el responsable deebe ser admin
+
+  // El responsable debe ser admin
   const usuarioId = Number(datos.usuario_id);
   const usuario = Number.isInteger(usuarioId)
     ? db.prepare('SELECT id, rol, activo FROM USUARIOS WHERE id = ?').get(usuarioId)
     : undefined;
   if (!usuario || !usuario.activo) {
-    return error('Tu sesión no es válida. Vuelve a iniciar sesión.', null, 401);
+    return error('Tu sesión no es válida. Vuelve a iniciar sesión', null, 401);
   }
   if (usuario.rol !== 'admin') {
-    return error('Solo el administrador puede registrar compras.', null, 403);
+    return error('Solo el administrador puede registrar compras', null, 403);
   }
 
-  //proveedor
+  // Proveedor
   const proveedor = String(datos.proveedor || '').trim();
-  if (!proveedor) return error('Ingresa el proveedor.', 'proveedor');
+  if (!proveedor) return error('Ingresa el proveedor', 'proveedor');
   if (proveedor.length > 50) {
-    return error('El proveedor no puede tener más de 50 caracteres.', 'proveedor');
+    return error('El proveedor no puede tener más de 50 caracteres', 'proveedor');
   }
 
-  //Los importes y el total se calculan aqui
+  // Los importes y el total se calculan aqui
   const entrada = Array.isArray(datos.lineas) ? datos.lineas : [];
-  if (entrada.length === 0) return error('Agrega al menos un producto a la compra.', 'lineas');
+  if (entrada.length === 0) return error('Agrega al menos un producto a la compra', 'lineas');
   if (entrada.length > MAX_LINEAS) {
-    return error(`Una compra no puede tener más de ${MAX_LINEAS} productos.`, 'lineas');
+    return error(`Una compra no puede tener más de ${MAX_LINEAS} productos`, 'lineas');
   }
+
   const lineas = [];
   let totalCentavos = 0;
   for (let i = 0; i < entrada.length; i++) {
@@ -100,20 +109,21 @@ function registrarCompra(datos) {
       : undefined;
     if (!producto) return error(`La línea ${i + 1} tiene un producto que no existe`, 'lineas');
     if (producto.estado !== 'activo') {
-      return error(`El producto "${producto.nombre}" está inactivo.`, 'lineas');
+      return error(`El producto "${producto.nombre}" está inactivo`, 'lineas');
     }
     if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_CANTIDAD) {
-      return error(`La cantidad de "${producto.nombre}" debe ser un entero entre 1 y 1,000,000`, 'lineas');
+      return error(`La cantidad de "${producto.nombre}" debe ser un entero entre 1 y 10,000`, 'lineas');
     }
     const costoCentavos = Math.round(costo * 100);
     if (!Number.isFinite(costo) || costoCentavos < 1 || costo > MAX_COSTO) {
-      return error(`El costo unitario de "${producto.nombre}" debe estar entre 0.01 y 100,000`, 'lineas');
+      return error(`El costo unitario de "${producto.nombre}" debe estar entre 0.01 y 10,000`, 'lineas');
     }
     const importeCentavos = cantidad * costoCentavos;
     totalCentavos += importeCentavos;
     lineas.push({ productoId, cantidad, costoCentavos, importeCentavos });
   }
-  // guardar
+
+  // Guardar
   const guardar = db.transaction(() => {
     const compra = db
       .prepare('INSERT INTO COMPRAS (proveedor, usuario_id, total) VALUES (?, ?, ?)')
@@ -134,6 +144,7 @@ function registrarCompra(datos) {
     }
     return folio;
   });
+
   const folio = guardar();
   const guardada = db.prepare('SELECT fecha_hora, total FROM COMPRAS WHERE folio = ?').get(folio);
   return {
@@ -144,11 +155,11 @@ function registrarCompra(datos) {
     total: guardada.total,
     partidas: lineas.length,
     unidades: lineas.reduce((suma, l) => suma + l.cantidad, 0),
-    mensaje: 'Compra registrada.'
+    mensaje: 'Compra registrada'
   };
 }
 
-// historial compra
+// Historial compra
 const POR_PAGINA = 10;
 
 function esFechaValida(texto) {
@@ -165,6 +176,7 @@ function leerFolio(texto) {
   if (!digitos || digitos.length > 9) return null;
   return Number(digitos);
 }
+
 // Lista las compras con filtros y paginacion
 function listarCompras(filtros) {
   filtros = filtros || {};
@@ -185,8 +197,9 @@ function listarCompras(filtros) {
   if (inicial && !esFechaValida(inicial)) return error('La fecha inicial no es válida', 'fecha_inicial');
   if (final && !esFechaValida(final)) return error('La fecha final no es válida', 'fecha_final');
   if (inicial && final && inicial > final) {
-    return error('La fecha inicial no puede ser posterior a la fecha final.', 'fecha_inicial');
+    return error('La fecha inicial no puede ser posterior a la fecha final', 'fecha_inicial');
   }
+
   // Se compara el texto completo (AAAA-MM-DD HH:MM) para que SQLite pueda usar el indice de fecha
   if (inicial) {
     condiciones.push('c.fecha_hora >= ?');
@@ -211,7 +224,8 @@ function listarCompras(filtros) {
   let pagina = parseInt(filtros.pagina, 10);
   if (!Number.isInteger(pagina) || pagina < 1) pagina = 1;
   if (pagina > totalPaginas) pagina = totalPaginas;
-  // Articulos es piezas compradas,suma de las cantidades del detalle
+
+  // Articulos es piezas compradas, suma de las cantidades del detalle
   const filas = db
     .prepare(
       `SELECT c.folio, c.fecha_hora, c.proveedor, c.total,
@@ -235,7 +249,7 @@ function listarCompras(filtros) {
       responsable: f.responsable,
       articulos: Number(f.articulos),
       total: f.total,
-      estado: 'Confirmada' 
+      estado: 'Confirmada'
     })),
     total,
     total_comprado: Number(resumen.suma),
@@ -244,14 +258,13 @@ function listarCompras(filtros) {
     totalPaginas
   };
 }
- 
+
 function listarProveedores() {
   const filas = db
     .prepare('SELECT proveedor FROM COMPRAS GROUP BY proveedor COLLATE NOCASE ORDER BY proveedor COLLATE NOCASE')
     .all();
   return { ok: true, proveedores: filas.map((f) => f.proveedor) };
 }
-
 
 function obtenerDetalleCompra(folio) {
   const numero = Number(folio);
@@ -266,6 +279,7 @@ function obtenerDetalleCompra(folio) {
     )
     .get(numero);
   if (!compra) return error('La compra no existe', 'folio', 404);
+
   const lineas = db
     .prepare(
       `SELECT d.producto_id, p.codigo_consulta AS codigo, p.nombre, d.cantidad, d.costo_unitario, d.importe
@@ -275,6 +289,7 @@ function obtenerDetalleCompra(folio) {
        ORDER BY d.id`
     )
     .all(numero);
+
   return {
     ok: true,
     compra: {
@@ -297,4 +312,13 @@ function obtenerDetalleCompra(folio) {
   };
 }
 
-module.exports = {registrarCompra,buscarProductoPorCodigo,buscarProductos,siguienteFolio,formatoFolio,listarCompras,listarProveedores,obtenerDetalleCompra};
+module.exports = {
+  registrarCompra,
+  buscarProductoPorCodigo,
+  buscarProductos,
+  siguienteFolio,
+  formatoFolio,
+  listarCompras,
+  listarProveedores,
+  obtenerDetalleCompra
+};

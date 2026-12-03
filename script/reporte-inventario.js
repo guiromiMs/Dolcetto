@@ -19,11 +19,44 @@ document.addEventListener('DOMContentLoaded', () => {
   const cabeceraImpresion = document.querySelector('.cabecera_impresion');
   const pieImpresion = document.querySelector('.pie_impresion');
 
-  // Banner integrado en pantalla para errores de consulta, CSV o impresión
+  const MAX_BUSQUEDA = 60;
+  const REGEX_BUSQUEDA_INVALIDA = /[^a-zA-Z0-9áéíóúÁÉÍÓÚüÜñÑ\s()._&'-]/g;
+
+  // Mensaje de validación justo debajo del campo "Buscar por código o nombre"
+  let msjBusqueda = document.getElementById('msj_busqueda');
+  if (!msjBusqueda && inpBusqueda) {
+    msjBusqueda = document.createElement('p');
+    msjBusqueda.className = 'msj_error oculto';
+    msjBusqueda.id = 'msj_busqueda';
+    msjBusqueda.setAttribute('role', 'alert');
+    msjBusqueda.style.marginTop = '0.35rem';
+    inpBusqueda.after(msjBusqueda);
+  }
+
+  function mostrarErrorBusqueda(texto) {
+    if (!msjBusqueda) return;
+    msjBusqueda.textContent = String(texto || '').replace(/\.+$/, '');
+    msjBusqueda.classList.remove('oculto');
+  }
+
+  function ocultarErrorBusqueda() {
+    if (!msjBusqueda) return;
+    msjBusqueda.textContent = '';
+    msjBusqueda.classList.add('oculto');
+  }
+
+  // Banner arriba de la tabla para errores de consulta, CSV o impresión
   const bannerReporte = document.createElement('p');
   bannerReporte.className = 'msj_error oculto';
   bannerReporte.setAttribute('role', 'alert');
-  bannerReporte.style.marginBottom = '0.75rem';
+  bannerReporte.style.cssText = `
+    margin-bottom: 0.75rem;
+    padding: 0.65rem 1rem;
+    border-radius: 10px;
+    color: #b42318;
+    background-color: #fef3f2;
+    border: 1px solid #fecdca;
+  `;
   const tablaContenedor = tbody?.closest('.tabla_scroll, table');
   if (tablaContenedor && tablaContenedor.parentNode) {
     tablaContenedor.parentNode.insertBefore(bannerReporte, tablaContenedor);
@@ -42,7 +75,24 @@ document.addEventListener('DOMContentLoaded', () => {
   let paginaActual = 1;
 
   // Al cargar por primera vez, deja búsqueda vacía y estado en "Todos" ("")
-  if (inpBusqueda) inpBusqueda.value = '';
+  if (inpBusqueda) {
+    inpBusqueda.value = '';
+    inpBusqueda.addEventListener('input', () => {
+      const sinSimbolos = inpBusqueda.value.replace(REGEX_BUSQUEDA_INVALIDA, '');
+      if (sinSimbolos !== inpBusqueda.value) {
+        inpBusqueda.value = sinSimbolos.slice(0, MAX_BUSQUEDA);
+        mostrarErrorBusqueda('La búsqueda por código o nombre no admite símbolos especiales');
+        return;
+      }
+
+      if (inpBusqueda.value.length > MAX_BUSQUEDA) {
+        inpBusqueda.value = inpBusqueda.value.slice(0, MAX_BUSQUEDA);
+        mostrarErrorBusqueda('La búsqueda por código o nombre no puede tener más de 60 caracteres');
+      } else {
+        ocultarErrorBusqueda();
+      }
+    });
+  }
   if (selEstado) selEstado.value = '';
 
   const fmtMoneda = (n) =>
@@ -210,6 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      ocultarErrorBusqueda();
       ocultarErrorReporte();
       cargarInventario(1);
     });
@@ -219,6 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnLimpiar.addEventListener('click', () => {
       if (inpBusqueda) inpBusqueda.value = '';
       if (selEstado) selEstado.value = '';
+      ocultarErrorBusqueda();
       ocultarErrorReporte();
       cargarInventario(1);
     });

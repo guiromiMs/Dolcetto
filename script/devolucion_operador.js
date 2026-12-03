@@ -9,6 +9,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = seccionesPaso1[1].querySelector("tbody");
     const contenedorPaginacion = seccionesPaso1[1].querySelector(".dol_paginacion");
 
+    const MAX_DIGITOS_FOLIO = 9;
+
     // Limpiar de inmediato cualquier fila estática del HTML
     tbodyVentas.innerHTML = "";
 
@@ -176,6 +178,58 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {
             return null;
         }
+    }
+
+    // Limpia el folio dejando solo prefijo opcional "V-" y hasta 9 dígitos
+    function normalizarFolioVenta(valor) {
+        const sinInvalidos = String(valor || "").replace(/[^vV0-9-]/g, "");
+        const huboCaracteresInvalidos = sinInvalidos !== String(valor || "");
+
+        let resto = sinInvalidos;
+        let prefijo = "";
+
+        if (/^[vV]/.test(resto)) {
+            prefijo = "V";
+            resto = resto.slice(1);
+            if (resto.startsWith("-")) {
+                prefijo = "V-";
+                resto = resto.slice(1);
+            }
+        }
+
+        const soloDigitos = resto.replace(/\D/g, "");
+        const excedioDigitos = soloDigitos.length > MAX_DIGITOS_FOLIO;
+        const digitosRecortados = soloDigitos.slice(0, MAX_DIGITOS_FOLIO);
+
+        return {
+            texto: prefijo + digitosRecortados,
+            huboCaracteresInvalidos,
+            excedioDigitos
+        };
+    }
+
+    if (inputFolio) {
+        inputFolio.maxLength = 12;
+        inputFolio.addEventListener("input", () => {
+            const resultado = normalizarFolioVenta(inputFolio.value);
+            inputFolio.value = resultado.texto;
+
+            if (resultado.excedioDigitos) {
+                mostrarMensajeEnPantalla(
+                    bannerPaso1,
+                    "El folio de venta no puede tener más de 9 dígitos",
+                    "error"
+                );
+            } else if (resultado.huboCaracteresInvalidos) {
+                mostrarMensajeEnPantalla(
+                    bannerPaso1,
+                    "El folio de venta solo acepta el prefijo V- y números",
+                    "error"
+                );
+            } else {
+                ocultarMensaje(bannerPaso1);
+            }
+        });
     }
 
     // Bloquea puntos decimales, signos negativos, letras y el 0 como primer dígito
@@ -449,7 +503,7 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error("Error al seleccionar venta:", error);
             mostrarMensajeEnPantalla(
                 bannerPaso1,
-                "Error de conexión al cargar los productos de la venta.",
+                "Error de conexión al cargar los productos de la venta",
                 "error"
             );
         }
@@ -485,7 +539,21 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        if (!inputFolio.value.trim() && (!inputFecha || !inputFecha.value)) {
+        const valorFolio = inputFolio.value.trim();
+        if (valorFolio) {
+            const soloDigitos = valorFolio.replace(/\D/g, "");
+            if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
+                mostrarMensajeEnPantalla(
+                    bannerPaso1,
+                    "Escribe un folio válido de hasta 9 dígitos, por ejemplo V-0042",
+                    "error"
+                );
+                inputFolio.focus();
+                return;
+            }
+        }
+
+        if (!valorFolio && (!inputFecha || !inputFecha.value)) {
             mostrarMensajeEnPantalla(
                 bannerPaso1,
                 "Escribe un folio o selecciona la fecha de hoy para buscar",
@@ -684,7 +752,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (r.cantidadDevolver > 0 && r.motivo === "otro" && !r.motivoOtro.trim()) {
                 mostrarMensajeEnPantalla(
                     msjErrorDev,
-                    `Escribe el motivo específico en el campo de texto para "${r.nombre}".`,
+                    `Escribe el motivo específico en el campo de texto para "${r.nombre}"`,
                     "error"
                 );
                 const inputOtro = tbodyDetalle.querySelector(`.inp-motivo-otro[data-idx="${i}"]`);

@@ -22,7 +22,9 @@ document.addEventListener('DOMContentLoaded', () => {
     );
     return;
   }
+
   const LIMITE_POR_PAGINA = 10;
+  const MAX_DIGITOS_FOLIO = 9;
   let paginaActual = 1;
 
   function escaparHTML(valor) {
@@ -82,19 +84,56 @@ document.addEventListener('DOMContentLoaded', () => {
     alertaFiltro.innerHTML = '';
   }
 
+  // Limpia el folio dejando solo prefijo opcional "D-" o "V-" y hasta 9 dígitos
+  function normalizarFolio(valor) {
+    const original = String(valor || '');
+    let resto = original;
+    let prefijo = '';
+
+    if (/^[dDvV]/.test(resto)) {
+      prefijo = resto[0].toUpperCase();
+      resto = resto.slice(1);
+      if (resto.startsWith('-')) {
+        prefijo += '-';
+        resto = resto.slice(1);
+      }
+    }
+
+    const huboCaracteresInvalidos = /[^0-9]/.test(resto);
+    const soloDigitos = resto.replace(/\D/g, '');
+    const excedioDigitos = soloDigitos.length > MAX_DIGITOS_FOLIO;
+    const digitosRecortados = soloDigitos.slice(0, MAX_DIGITOS_FOLIO);
+
+    return {
+      texto: prefijo + digitosRecortados,
+      huboCaracteresInvalidos,
+      excedioDigitos
+    };
+  }
+
   function validarFiltrosSeleccionados() {
     ocultarMensajeFiltro();
 
     if (!chkFolio?.checked && !chkFecha?.checked && !chkMotivo?.checked) {
-      mostrarMensajeFiltro('Seleccione un tipo de filtro.');
+      mostrarMensajeFiltro('Seleccione un tipo de filtro');
       chkFolio?.focus();
       return false;
     }
 
-    if (chkFolio?.checked && inputFolio.value.trim() === '') {
-      mostrarMensajeFiltro('Escriba un número de folio para realizar la búsqueda.');
-      inputFolio.focus();
-      return false;
+    if (chkFolio?.checked) {
+      const valorFolio = inputFolio.value.trim();
+      const soloDigitos = valorFolio.replace(/\D/g, '');
+
+      if (valorFolio === '') {
+        mostrarMensajeFiltro('Escriba un número de folio para realizar la búsqueda');
+        inputFolio.focus();
+        return false;
+      }
+      if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
+        mostrarMensajeFiltro('Escriba un folio válido de hasta 9 dígitos, por ejemplo D-0012 o V-0042');
+        inputFolio.focus();
+        return false;
+      }
     }
 
     if (chkFecha?.checked) {
@@ -102,22 +141,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const tieneFinal = Boolean(inputFechaFinal.value);
 
       if (!tieneInicio && !tieneFinal) {
-        mostrarMensajeFiltro('Ingrese fecha de inicio y fecha final.');
+        mostrarMensajeFiltro('Ingrese fecha de inicio y fecha final');
         inputFechaInicial.focus();
         return false;
       }
       if (!tieneInicio) {
-        mostrarMensajeFiltro('Ingrese fecha de inicio.');
+        mostrarMensajeFiltro('Ingrese fecha de inicio');
         inputFechaInicial.focus();
         return false;
       }
       if (!tieneFinal) {
-        mostrarMensajeFiltro('Ingrese fecha final.');
+        mostrarMensajeFiltro('Ingrese fecha final');
         inputFechaFinal.focus();
         return false;
       }
       if (inputFechaInicial.value > inputFechaFinal.value) {
-        mostrarMensajeFiltro('La fecha de inicio no puede ser mayor que la fecha final.');
+        mostrarMensajeFiltro('La fecha de inicio no puede ser mayor que la fecha final');
         inputFechaInicial.focus();
         return false;
       }
@@ -126,13 +165,26 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
-  // Marcar/limpiar checkboxes automáticamente al interactuar con los campos
-  inputFolio?.addEventListener('input', () => {
-    ocultarMensajeFiltro();
-    if (inputFolio.value.trim() !== '') {
-      chkFolio.checked = true;
-    }
-  });
+  // Filtra caracteres, aplica límite de 9 dígitos y marca checkbox automáticamente
+  if (inputFolio) {
+    inputFolio.maxLength = 12;
+    inputFolio.addEventListener('input', () => {
+      const resultado = normalizarFolio(inputFolio.value);
+      inputFolio.value = resultado.texto;
+
+      if (resultado.excedioDigitos) {
+        mostrarMensajeFiltro('El folio no puede tener más de 9 dígitos');
+      } else if (resultado.huboCaracteresInvalidos) {
+        mostrarMensajeFiltro('El folio solo acepta el prefijo D- o V- y números');
+      } else {
+        ocultarMensajeFiltro();
+      }
+
+      if (inputFolio.value.trim() !== '') {
+        chkFolio.checked = true;
+      }
+    });
+  }
 
   [inputFechaInicial, inputFechaFinal].forEach((campoFecha) => {
     campoFecha?.addEventListener('change', () => {
@@ -361,7 +413,6 @@ document.addEventListener('DOMContentLoaded', () => {
       acciones.appendChild(
         document.createTextNode(' · ')
       );
-      // Reimprimir FABIOOOOOO
       acciones.appendChild(
         crearAccion(
           'Reimprimir',
@@ -409,7 +460,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return enlace;
     };
 
-    // Btnanterior
+    // Btn anterior
     paginacion.appendChild(
       crearBoton(
         '‹',
@@ -847,7 +898,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${productos || `
                   <tr>
                     <td colspan="5">
-                      No hay productos registrados.
+                      No hay productos registrados
                     </td>
                   </tr>
                 `}
@@ -943,13 +994,12 @@ document.addEventListener('DOMContentLoaded', () => {
         mostrarDetalleModal(devolucion);
       }
       // REIMPRIMIR
-  // REIMPRIMIR
       else if (accion === 'reimprimir') {
         const devolucion = await obtenerDetalle(folio);
         window.TicketDolcetto?.imprimirDevolucion(devolucion, { esReimpresion: true });
       }
     } catch (error) {
-      window.alert(error.message);
+      mostrarMensajeFiltro(error.message);
     }
   });
 
@@ -958,7 +1008,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const folioUrl = (paramsUrl.get('folio') || '').trim();
   if (folioUrl && chkFolio && inputFolio) {
     chkFolio.checked = true;
-    inputFolio.value = folioUrl;
+    inputFolio.value = normalizarFolio(folioUrl).texto;
   }
 
   cargarHistorial();

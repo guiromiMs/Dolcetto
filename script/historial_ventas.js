@@ -17,11 +17,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = document.getElementById("cuerpo_ventas");
     const navPaginacion = document.getElementById("paginacion");
 
-    // Banner discreto arriba de la tabla para errores al abrir "Ver detalle"
+    const MAX_DIGITOS_FOLIO = 9;
+
+    // Banner arriba de la tabla para errores al abrir "Ver detalle"
     const bannerVentas = document.createElement("p");
     bannerVentas.className = "msj_error oculto";
     bannerVentas.setAttribute("role", "alert");
-    bannerVentas.style.marginBottom = "0.75rem";
+    bannerVentas.style.cssText = `
+        margin-bottom: 0.75rem;
+        padding: 0.65rem 1rem;
+        border-radius: 10px;
+        color: #b42318;
+        background-color: #fef3f2;
+        border: 1px solid #fecdca;
+    `;
     const tablaVentasEl = tbodyVentas.closest(".tabla_scroll, table");
     if (tablaVentasEl && tablaVentasEl.parentNode) {
         tablaVentasEl.parentNode.insertBefore(bannerVentas, tablaVentasEl);
@@ -83,19 +92,57 @@ document.addEventListener("DOMContentLoaded", () => {
         alertaFiltro.innerHTML = "";
     }
 
+    // Limpia el folio dejando solo prefijo opcional "V-" y hasta 9 dígitos
+    function normalizarFolioVenta(valor) {
+        const sinInvalidos = String(valor || "").replace(/[^vV0-9-]/g, "");
+        const huboCaracteresInvalidos = sinInvalidos !== String(valor || "");
+
+        let resto = sinInvalidos;
+        let prefijo = "";
+
+        if (/^[vV]/.test(resto)) {
+            prefijo = "V";
+            resto = resto.slice(1);
+            if (resto.startsWith("-")) {
+                prefijo = "V-";
+                resto = resto.slice(1);
+            }
+        }
+
+        const soloDigitos = resto.replace(/\D/g, "");
+        const excedioDigitos = soloDigitos.length > MAX_DIGITOS_FOLIO;
+        const digitosRecortados = soloDigitos.slice(0, MAX_DIGITOS_FOLIO);
+
+        return {
+            texto: prefijo + digitosRecortados,
+            huboCaracteresInvalidos,
+            excedioDigitos
+        };
+    }
+
     function validarFiltrosSeleccionados() {
         ocultarMensajeFiltro();
 
         if (!chkFolio.checked && !chkFecha.checked && !chkCajero.checked) {
-            mostrarMensajeFiltro("Seleccione un tipo de filtro.");
+            mostrarMensajeFiltro("Seleccione un tipo de filtro");
             chkFolio.focus();
             return false;
         }
 
-        if (chkFolio.checked && inputFolio.value.trim() === "") {
-            mostrarMensajeFiltro("Escriba un número de folio para realizar la búsqueda.");
-            inputFolio.focus();
-            return false;
+        if (chkFolio.checked) {
+            const valorFolio = inputFolio.value.trim();
+            const soloDigitos = valorFolio.replace(/\D/g, "");
+
+            if (valorFolio === "") {
+                mostrarMensajeFiltro("Escriba un número de folio para realizar la búsqueda");
+                inputFolio.focus();
+                return false;
+            }
+            if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
+                mostrarMensajeFiltro("Escriba un folio válido de hasta 9 dígitos, por ejemplo V-0042");
+                inputFolio.focus();
+                return false;
+            }
         }
 
         if (chkFecha.checked) {
@@ -103,22 +150,22 @@ document.addEventListener("DOMContentLoaded", () => {
             const tieneFinal = Boolean(inputFechaFinal.value);
 
             if (!tieneInicio && !tieneFinal) {
-                mostrarMensajeFiltro("Ingrese fecha de inicio y fecha final.");
+                mostrarMensajeFiltro("Ingrese fecha de inicio y fecha final");
                 inputFechaInicial.focus();
                 return false;
             }
             if (!tieneInicio) {
-                mostrarMensajeFiltro("Ingrese fecha de inicio.");
+                mostrarMensajeFiltro("Ingrese fecha de inicio");
                 inputFechaInicial.focus();
                 return false;
             }
             if (!tieneFinal) {
-                mostrarMensajeFiltro("Ingrese fecha final.");
+                mostrarMensajeFiltro("Ingrese fecha final");
                 inputFechaFinal.focus();
                 return false;
             }
             if (inputFechaInicial.value > inputFechaFinal.value) {
-                mostrarMensajeFiltro("La fecha de inicio no puede ser mayor que la fecha final.");
+                mostrarMensajeFiltro("La fecha de inicio no puede ser mayor que la fecha final");
                 inputFechaInicial.focus();
                 return false;
             }
@@ -152,9 +199,30 @@ document.addEventListener("DOMContentLoaded", () => {
         }[caracter]));
     }
 
-    // Marca el checkbox al escribir y oculta alertas previas
+    function formatearEtiquetaCajero(c) {
+        const nombre = String(c.nombre || c.nombre_completo || "").trim();
+        const usuario = String(c.usuario || "").trim();
+        const estado = String(c.estado || "").trim().toLowerCase();
+        const estaInactivo = estado === "inactivo" || c.activo === 0 || c.activo === false;
+
+        const base = nombre && nombre !== usuario ? `${nombre} (${usuario})` : (usuario || nombre);
+        return estaInactivo ? `${base} · Inactivo` : base;
+    }
+
+    // Filtra caracteres y marca el checkbox al escribir
+    inputFolio.maxLength = 12;
     inputFolio.addEventListener("input", () => {
-        ocultarMensajeFiltro();
+        const resultado = normalizarFolioVenta(inputFolio.value);
+        inputFolio.value = resultado.texto;
+
+        if (resultado.excedioDigitos) {
+            mostrarMensajeFiltro("El folio no puede tener más de 9 dígitos");
+        } else if (resultado.huboCaracteresInvalidos) {
+            mostrarMensajeFiltro("El folio solo acepta el prefijo V- y números");
+        } else {
+            ocultarMensajeFiltro();
+        }
+
         if (inputFolio.value.trim() !== "") {
             chkFolio.checked = true;
         }
@@ -219,7 +287,7 @@ document.addEventListener("DOMContentLoaded", () => {
             soloOperadores.forEach((c) => {
                 const option = document.createElement("option");
                 option.value = c.usuario;
-                option.textContent = `${c.nombre} (${c.usuario})`;
+                option.textContent = formatearEtiquetaCajero(c);
                 selCajero.appendChild(option);
             });
 
@@ -728,7 +796,6 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        // .btn_reimprimir queda libre para el módulo de impresión de ticket
         const btnReimprimir = e.target.closest(".btn_reimprimir");
         if (btnReimprimir) {
             e.preventDefault();
@@ -743,7 +810,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const folioUrl = paramsUrl.get("folio");
         if (folioUrl) {
             chkFolio.checked = true;
-            inputFolio.value = folioUrl;
+            inputFolio.value = normalizarFolioVenta(folioUrl).texto;
         }
 
         await consultarVentas(1);

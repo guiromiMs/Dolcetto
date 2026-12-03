@@ -12,6 +12,8 @@ const cuerpo = document.getElementById('cuerpo_compras');
 const rango = document.querySelector('.pie_tabla > span');
 const paginacion = document.getElementById('paginacion');
 
+const MAX_DIGITOS_FOLIO = 9;
+
 let paginaActual = 1;
 let cargandoDetalle = false;
 
@@ -84,19 +86,57 @@ function quitarMensaje() {
   alertaFiltro.innerHTML = '';
 }
 
+// Limpia el folio dejando solo prefijo opcional "C-" y hasta 9 dígitos
+function normalizarFolio(valor) {
+  const sinInvalidos = String(valor || '').replace(/[^cC0-9-]/g, '');
+  const huboCaracteresInvalidos = sinInvalidos !== String(valor || '');
+
+  let resto = sinInvalidos;
+  let prefijo = '';
+
+  if (/^[cC]/.test(resto)) {
+    prefijo = 'C';
+    resto = resto.slice(1);
+    if (resto.startsWith('-')) {
+      prefijo = 'C-';
+      resto = resto.slice(1);
+    }
+  }
+
+  const soloDigitos = resto.replace(/\D/g, '');
+  const excedioDigitos = soloDigitos.length > MAX_DIGITOS_FOLIO;
+  const digitosRecortados = soloDigitos.slice(0, MAX_DIGITOS_FOLIO);
+
+  return {
+    texto: prefijo + digitosRecortados,
+    huboCaracteresInvalidos,
+    excedioDigitos
+  };
+}
+
 function validarFiltrosSeleccionados() {
   quitarMensaje();
 
   if (!chkFolio.checked && !chkFecha.checked && !chkProveedor.checked) {
-    mostrarMensaje('Seleccione un tipo de filtro.');
+    mostrarMensaje('Seleccione un tipo de filtro');
     chkFolio.focus();
     return false;
   }
 
-  if (chkFolio.checked && campoFolio.value.trim() === '') {
-    mostrarMensaje('Escriba un número de folio para realizar la búsqueda.');
-    campoFolio.focus();
-    return false;
+  if (chkFolio.checked) {
+    const valorFolio = campoFolio.value.trim();
+    const soloDigitos = valorFolio.replace(/\D/g, '');
+
+    if (valorFolio === '') {
+      mostrarMensaje('Escriba un número de folio para realizar la búsqueda');
+      campoFolio.focus();
+      return false;
+    }
+    if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
+      mostrarMensaje('Escriba un folio válido de hasta 9 dígitos, por ejemplo C-0042');
+      campoFolio.focus();
+      return false;
+    }
   }
 
   if (chkFecha.checked) {
@@ -104,22 +144,22 @@ function validarFiltrosSeleccionados() {
     const tieneFinal = Boolean(fechaFinal.value);
 
     if (!tieneInicio && !tieneFinal) {
-      mostrarMensaje('Ingrese fecha de inicio y fecha final.');
+      mostrarMensaje('Ingrese fecha de inicio y fecha final');
       fechaInicial.focus();
       return false;
     }
     if (!tieneInicio) {
-      mostrarMensaje('Ingrese fecha de inicio.');
+      mostrarMensaje('Ingrese fecha de inicio');
       fechaInicial.focus();
       return false;
     }
     if (!tieneFinal) {
-      mostrarMensaje('Ingrese fecha final.');
+      mostrarMensaje('Ingrese fecha final');
       fechaFinal.focus();
       return false;
     }
     if (fechaInicial.value > fechaFinal.value) {
-      mostrarMensaje('La fecha de inicio no puede ser mayor que la fecha final.');
+      mostrarMensaje('La fecha de inicio no puede ser mayor que la fecha final');
       fechaInicial.focus();
       return false;
     }
@@ -128,9 +168,19 @@ function validarFiltrosSeleccionados() {
   return true;
 }
 
-// Marca/limpia checkboxes automáticamente al interactuar con los campos
+// Filtra caracteres y marca checkbox automáticamente al escribir el folio
 campoFolio.addEventListener('input', () => {
-  quitarMensaje();
+  const resultado = normalizarFolio(campoFolio.value);
+  campoFolio.value = resultado.texto;
+
+  if (resultado.excedioDigitos) {
+    mostrarMensaje('El folio no puede tener más de 9 dígitos');
+  } else if (resultado.huboCaracteresInvalidos) {
+    mostrarMensaje('El folio solo acepta el prefijo C- y números');
+  } else {
+    quitarMensaje();
+  }
+
   if (campoFolio.value.trim() !== '') {
     chkFolio.checked = true;
   }
@@ -475,7 +525,7 @@ function mostrarDetalleModal(compra, lineas) {
             <tbody>
               ${filasProductos || `
                 <tr>
-                  <td colspan="5">No hay productos registrados en esta compra.</td>
+                  <td colspan="5">No hay productos registrados en esta compra</td>
                 </tr>
               `}
             </tbody>
@@ -524,7 +574,7 @@ async function abrirDetalleCompra(compraResumen) {
     const respuesta = await fetch('/api/compras/' + encodeURIComponent(compraResumen.folio));
     const datos = await respuesta.json();
     if (!datos.ok) {
-      mostrarMensaje(datos.mensaje || 'No se pudo cargar el detalle de la compra.');
+      mostrarMensaje(datos.mensaje || 'No se pudo cargar el detalle de la compra');
       return;
     }
 
@@ -534,7 +584,7 @@ async function abrirDetalleCompra(compraResumen) {
     };
     mostrarDetalleModal(compraCompleta, datos.lineas || []);
   } catch (e) {
-    mostrarMensaje('No se pudo cargar el detalle de la compra.');
+    mostrarMensaje('No se pudo cargar el detalle de la compra');
   } finally {
     cargandoDetalle = false;
   }
@@ -624,7 +674,7 @@ async function cargarCompras() {
     totalComprado.textContent = formatoNumero(datos.total_comprado);
 
     if (datos.compras.length === 0) {
-      mostrarMensajeTabla('No se encontraron compras con esos filtros.');
+      mostrarMensajeTabla('No se encontraron compras con esos filtros');
       rango.textContent = 'Mostrando 0 de 0';
     } else {
       cuerpo.innerHTML = '';
@@ -635,7 +685,7 @@ async function cargarCompras() {
     }
     dibujarPaginacion(datos.pagina, datos.totalPaginas);
   } catch (e) {
-    mostrarMensajeTabla('No se pudieron cargar las compras.');
+    mostrarMensajeTabla('No se pudieron cargar las compras');
   }
 }
 
@@ -669,7 +719,7 @@ const paramsUrl = new URLSearchParams(window.location.search);
 const folioUrl = (paramsUrl.get('folio') || '').trim();
 if (folioUrl && chkFolio && campoFolio) {
   chkFolio.checked = true;
-  campoFolio.value = folioUrl;
+  campoFolio.value = normalizarFolio(folioUrl).texto;
 }
 
 cargarProveedores();

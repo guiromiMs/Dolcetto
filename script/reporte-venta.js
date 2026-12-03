@@ -29,6 +29,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }[caracter]));
   }
 
+  function formatearEtiquetaCajero(c) {
+    const nombre = String(c.nombre || c.nombre_completo || '').trim();
+    const usuario = String(c.usuario || '').trim();
+    const estado = String(c.estado || '').trim().toLowerCase();
+    const estaInactivo = estado === 'inactivo' || c.activo === 0 || c.activo === false;
+
+    const base = nombre && nombre !== usuario ? `${nombre} (${usuario})` : (usuario || nombre);
+    return estaInactivo ? `${base} · Inactivo` : base;
+  }
+
   // Tarjeta visual de alerta para errores de filtros, consulta, CSV o impresión
   const alertaFiltro = document.createElement('div');
   alertaFiltro.id = 'alerta_reporte_ventas';
@@ -243,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function cargarCajeros() {
     if (!selCajero) return;
     try {
-      const resp = await fetch('/api/reportes/ventas/cajeros');
+      const resp = await fetch('/api/ventas/cajeros', { cache: 'no-store' });
       const data = await resp.json();
       if (!resp.ok || !data.ok) {
         selCajero.innerHTML = '<option value="">Todos los cajeros</option>';
@@ -251,13 +261,23 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      const seleccionPrevia = selCajero.value;
+      const soloOperadores = (data.cajeros || []).filter((c) => {
+        const rol = String(c.rol || '').trim().toLowerCase();
+        return rol === 'operador';
+      });
+
       selCajero.innerHTML = '<option value="">Todos los cajeros</option>';
-      (data.cajeros || []).forEach((c) => {
+      soloOperadores.forEach((c) => {
         const opt = document.createElement('option');
         opt.value = String(c.id);
-        opt.textContent = c.usuario;
+        opt.textContent = formatearEtiquetaCajero(c);
         selCajero.appendChild(opt);
       });
+
+      if (seleccionPrevia) {
+        selCajero.value = seleccionPrevia;
+      }
     } catch (err) {
       console.error('Error al cargar cajeros:', err);
       selCajero.innerHTML = '<option value="">Todos los cajeros</option>';

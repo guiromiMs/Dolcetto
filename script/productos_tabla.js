@@ -8,6 +8,8 @@ const selExistencia = document.getElementById('sel_existencia');
 const chkBuscar = document.getElementById('chk_buscar');
 const chkEstado = document.getElementById('chk_estado');
 const chkExistencia = document.getElementById('chk_existencia');
+
+const MAX_BUSQUEDA = 60;
 let paginaActual = 1;
 
 function crear(etiqueta, clase, texto) {
@@ -16,8 +18,65 @@ function crear(etiqueta, clase, texto) {
   if (texto !== undefined) elemento.textContent = texto;
   return elemento;
 }
+
 function formatoPrecio(valor) {
   return '$' + Number(valor).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function escaparHTML(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, (caracter) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[caracter]));
+}
+
+// Tarjeta visual de alerta dentro del bloque de filtros
+const alertaFiltro = document.createElement('div');
+alertaFiltro.id = 'alerta_filtro_productos';
+alertaFiltro.setAttribute('role', 'alert');
+alertaFiltro.style.cssText = `
+  display: none;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: #fdf2f2;
+  border: 1px solid #f5c2c7;
+  color: #861427;
+  font-size: 0.92rem;
+  font-weight: 500;
+`;
+if (formFiltros) {
+  formFiltros.insertAdjacentElement('afterend', alertaFiltro);
+}
+
+function mostrarMensajeFiltro(texto) {
+  alertaFiltro.innerHTML = `
+    <span style="
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #861427;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    ">!</span>
+    <span>${escaparHTML(texto)}</span>
+  `;
+  alertaFiltro.style.display = 'flex';
+}
+
+function ocultarMensajeFiltro() {
+  alertaFiltro.style.display = 'none';
+  alertaFiltro.innerHTML = '';
 }
 
 function filaProducto(p) {
@@ -142,30 +201,42 @@ async function cargarProductos() {
   }
 }
 
-// Si el usuario escribe o cambia un select, marca automáticamente su checkbox correspondiente
-if (campoBuscar && chkBuscar) {
+// Limita a 60 caracteres y marca automáticamente su checkbox correspondiente
+if (campoBuscar) {
   campoBuscar.addEventListener('input', () => {
-    if (campoBuscar.value.trim() !== '') chkBuscar.checked = true;
+    if (campoBuscar.value.length > MAX_BUSQUEDA) {
+      campoBuscar.value = campoBuscar.value.slice(0, MAX_BUSQUEDA);
+      mostrarMensajeFiltro('La búsqueda por código o nombre no puede tener más de 60 caracteres');
+    } else {
+      ocultarMensajeFiltro();
+    }
+    if (chkBuscar && campoBuscar.value.trim() !== '') {
+      chkBuscar.checked = true;
+    }
   });
 }
 if (selEstado && chkEstado) {
   selEstado.addEventListener('change', () => {
+    ocultarMensajeFiltro();
     chkEstado.checked = true;
   });
 }
 if (selExistencia && chkExistencia) {
   selExistencia.addEventListener('change', () => {
+    ocultarMensajeFiltro();
     chkExistencia.checked = true;
   });
 }
 
 formFiltros.addEventListener('submit', (evento) => {
   evento.preventDefault();
+  ocultarMensajeFiltro();
   paginaActual = 1;
   cargarProductos();
 });
 
 formFiltros.addEventListener('reset', () => {
+  ocultarMensajeFiltro();
   setTimeout(() => {
     paginaActual = 1;
     cargarProductos();

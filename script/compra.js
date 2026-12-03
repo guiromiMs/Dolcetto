@@ -9,6 +9,13 @@ const cuerpo = document.getElementById('cuerpo_detalle');
 const totalCompra = document.getElementById('total_compra');
 const botonConfirmar = document.querySelector('.barra_total .boton_ok');
 
+const MAX_CANTIDAD = 10000;
+const MAX_COSTO = 10000;
+const MAX_CODIGO = 20;
+const MAX_BUSQUEDA = 60;
+const MAX_PROVEEDOR = 60;
+const REGEX_TEXTO_INVALIDO = /[^a-zA-Z0-9áéíóúÁÉÍÓÚüÜñÑ\s().&'-]/g;
+
 // Usuario que inició sesión
 let usuario = null;
 try {
@@ -65,34 +72,25 @@ function actualizarTotal() {
   totalCompra.textContent = formatoNumero(centavos / 100);
 }
 
-// Mensaje
+// Mensaje unificado (mismo estilo de alerta que en Devolución)
 const mensaje = document.createElement('p');
 mensaje.className = 'msj_error';
 mensaje.setAttribute('role', 'alert');
 
-function limpiarEstiloCajaMensaje() {
-  mensaje.style.backgroundColor = '';
-  mensaje.style.border = '';
-  mensaje.style.padding = '';
-  mensaje.style.borderRadius = '';
-}
-
-function mostrarMensaje(texto, tipo, estiloDevolucion = false) {
+function mostrarMensaje(texto, tipo = 'error') {
   mensaje.textContent = texto;
-  limpiarEstiloCajaMensaje();
+  mensaje.style.padding = '0.65rem 1rem';
+  mensaje.style.borderRadius = '10px';
 
   if (tipo === 'ok') {
-    mensaje.style.color = '#356F4B';
+    mensaje.style.color = '#067647';
+    mensaje.style.backgroundColor = '#ecfdf3';
+    mensaje.style.border = '1px solid #abefc6';
     mensaje.style.fontWeight = '600';
-  } else if (estiloDevolucion) {
+  } else {
     mensaje.style.color = '#b42318';
     mensaje.style.backgroundColor = '#fef3f2';
     mensaje.style.border = '1px solid #fecdca';
-    mensaje.style.padding = '0.65rem 1rem';
-    mensaje.style.borderRadius = '10px';
-    mensaje.style.fontWeight = '';
-  } else {
-    mensaje.style.color = '';
     mensaje.style.fontWeight = '';
   }
 
@@ -102,12 +100,24 @@ function mostrarMensaje(texto, tipo, estiloDevolucion = false) {
 }
 
 function quitarMensaje() {
-  limpiarEstiloCajaMensaje();
   mensaje.remove();
 }
 
-// Quita el mensaje de error en cuanto el usuario escribe el proveedor
+// Filtra caracteres especiales, limita a 60 caracteres y limpia alertas al escribir proveedor
 campoProveedor.addEventListener('input', () => {
+  const sinSimbolos = campoProveedor.value.replace(REGEX_TEXTO_INVALIDO, '');
+  if (sinSimbolos !== campoProveedor.value) {
+    campoProveedor.value = sinSimbolos.slice(0, MAX_PROVEEDOR);
+    mostrarMensaje('El nombre del proveedor no admite símbolos especiales');
+    return;
+  }
+
+  if (campoProveedor.value.length > MAX_PROVEEDOR) {
+    campoProveedor.value = campoProveedor.value.slice(0, MAX_PROVEEDOR);
+    mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres');
+    return;
+  }
+
   if (campoProveedor.value.trim() !== '') quitarMensaje();
 });
 
@@ -127,12 +137,51 @@ async function cargarFolio() {
   }
 }
 
+// Bloquea teclas no válidas en campos numéricos (enteros o decimales)
+function bloquearTeclasInvalidas(evento, input, permitirDecimal) {
+  const teclasPermitidas = [
+    'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'
+  ];
+
+  if (
+    teclasPermitidas.includes(evento.key) ||
+    ((evento.ctrlKey || evento.metaKey) && ['a', 'c', 'v', 'x'].includes(evento.key.toLowerCase()))
+  ) {
+    return;
+  }
+
+  if (permitirDecimal && evento.key === '.') {
+    if (input.value.includes('.')) {
+      evento.preventDefault();
+    }
+    return;
+  }
+
+  if (!/^\d$/.test(evento.key)) {
+    evento.preventDefault();
+    return;
+  }
+
+  if (!permitirDecimal) {
+    const todoSeleccionado =
+      input.selectionStart === 0 && input.selectionEnd === input.value.length;
+    if (evento.key === '0' && (input.value === '' || todoSeleccionado)) {
+      evento.preventDefault();
+    }
+  }
+}
+
 // Tabla detalles
 function cambiarCantidad(linea, nueva) {
   if (nueva < 1) {
     lineas = lineas.filter((l) => l !== linea);
+    quitarMensaje();
+  } else if (nueva > MAX_CANTIDAD) {
+    linea.cantidad = MAX_CANTIDAD;
+    mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas');
   } else {
-    linea.cantidad = Math.min(nueva, 1000000);
+    linea.cantidad = nueva;
+    quitarMensaje();
   }
   dibujarTabla();
 }
@@ -150,31 +199,54 @@ function crearFila(linea) {
   mas.setAttribute('aria-label', 'Aumentar cantidad');
 
   const entrada = document.createElement('input');
-  entrada.type = 'number';
-  entrada.min = '1';
-  entrada.step = '1';
-  entrada.value = linea.cantidad;
+  entrada.type = 'text';
+  entrada.inputMode = 'numeric';
+  entrada.pattern = '[0-9]*';
+  entrada.value = String(linea.cantidad);
   entrada.className = 'campo_texto';
-  entrada.style.cssText = 'width:72px;height:36px;padding:0 6px;text-align:center';
+  entrada.style.cssText = 'width:82px;height:36px;padding:0 6px;text-align:center';
   entrada.setAttribute('aria-label', 'Cantidad de ' + linea.nombre);
 
   menos.addEventListener('click', () => cambiarCantidad(linea, linea.cantidad - 1));
   mas.addEventListener('click', () => cambiarCantidad(linea, linea.cantidad + 1));
+
+  entrada.addEventListener('focus', () => entrada.select());
   entrada.addEventListener('keydown', (evento) => {
-    if (['-', '+', 'e', 'E', '.', ','].includes(evento.key)) evento.preventDefault();
-  });
-  entrada.addEventListener('input', () => {
-    const numero = Number(entrada.value);
-    if (Number.isInteger(numero) && numero >= 1 && numero <= 1000000) {
-      linea.cantidad = numero;
-      celdaImporte.textContent = dinero(importeLinea(linea));
-      actualizarTotal();
+    if (evento.key === 'Enter') {
+      evento.preventDefault();
+      entrada.blur();
+      return;
     }
+    bloquearTeclasInvalidas(evento, entrada, false);
   });
-  // Si se sale del campo vacío o inválido, se restaura la última cantidad buena
-  entrada.addEventListener('change', () => {
-    entrada.value = linea.cantidad;
+
+  entrada.addEventListener('input', () => {
+    const soloDigitos = entrada.value.replace(/\D/g, '').replace(/^0+/, '');
+    if (soloDigitos === '') {
+      entrada.value = '';
+      quitarMensaje();
+      return;
+    }
+
+    let numero = Number(soloDigitos);
+    if (numero > MAX_CANTIDAD) {
+      numero = MAX_CANTIDAD;
+      mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas');
+    } else {
+      quitarMensaje();
+    }
+
+    entrada.value = String(numero);
+    linea.cantidad = numero;
+    celdaImporte.textContent = dinero(importeLinea(linea));
+    actualizarTotal();
   });
+
+  // Si se sale del campo vacío, se restaura la última cantidad válida
+  entrada.addEventListener('blur', () => {
+    entrada.value = String(linea.cantidad);
+  });
+
   control.append(menos, entrada, mas);
   celdaCantidad.appendChild(control);
 
@@ -189,11 +261,45 @@ function crearFila(linea) {
   costo.className = 'campo_texto campo_costo';
   costo.placeholder = '$0.00';
   costo.value = linea.costo;
+
+  costo.addEventListener('focus', () => costo.select());
+  costo.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Enter') {
+      evento.preventDefault();
+      costo.blur();
+      return;
+    }
+    bloquearTeclasInvalidas(evento, costo, true);
+  });
+
   costo.addEventListener('input', () => {
-    linea.costo = costo.value;
+    let limpio = costo.value.replace(/[^0-9.]/g, '');
+
+    const indicePunto = limpio.indexOf('.');
+    if (indicePunto !== -1) {
+      const enteros = limpio.slice(0, indicePunto);
+      const decimales = limpio.slice(indicePunto + 1).replace(/\./g, '').slice(0, 2);
+      limpio = (enteros === '' ? '0' : enteros) + '.' + decimales;
+    }
+
+    if (limpio.length > 1 && limpio.startsWith('0') && limpio[1] !== '.') {
+      limpio = limpio.replace(/^0+/, '') || '0';
+    }
+
+    const numero = aNumero(limpio);
+    if (Number.isFinite(numero) && numero > MAX_COSTO) {
+      limpio = MAX_COSTO.toFixed(2);
+      mostrarMensaje('No puedes ingresar un costo unitario mayor a $10,000.00');
+    } else {
+      quitarMensaje();
+    }
+
+    costo.value = limpio;
+    linea.costo = limpio;
     celdaImporte.textContent = dinero(importeLinea(linea));
     actualizarTotal();
   });
+
   celdaCosto.append(etiqueta, costo);
 
   fila.append(
@@ -233,23 +339,29 @@ function agregarProducto(producto) {
   const existente = lineas.find((l) => l.id === producto.id);
   let esNueva = false;
   if (existente) {
-    existente.cantidad = Math.min(existente.cantidad + 1, 1000000);
+    if (existente.cantidad >= MAX_CANTIDAD) {
+      mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas');
+    } else {
+      existente.cantidad += 1;
+    }
   } else {
     esNueva = true;
+    const costoSugerido =
+      producto.ultimo_costo != null
+        ? Math.min(Number(producto.ultimo_costo), MAX_COSTO).toFixed(2)
+        : '';
     lineas.push({
       id: producto.id,
       codigo: producto.codigo,
       nombre: producto.nombre,
       cantidad: 1,
-      // Se sugiere el costo de la última compra de ese producto (si la hubo)
-      costo: producto.ultimo_costo != null ? Number(producto.ultimo_costo).toFixed(2) : ''
+      costo: costoSugerido
     });
   }
   dibujarTabla();
 
   campoCodigo.value = '';
   campoNombre.value = '';
-  // Producto nuevo sin costo: el cursor va al costo; si no, vuelve al código para seguir escaneando
   const campoCostoNuevo = document.getElementById('costo_' + producto.id);
   if (esNueva && campoCostoNuevo && campoCostoNuevo.value === '') campoCostoNuevo.focus();
   else campoCodigo.focus();
@@ -263,7 +375,6 @@ formDetalle.addEventListener('submit', async (evento) => {
 
   try {
     if (codigo) {
-      // Lector de códigos: el código manda sobre el nombre
       const respuesta = await fetch('/api/compras/producto?' + new URLSearchParams({ codigo }));
       const datos = await respuesta.json();
       if (!datos.ok) {
@@ -307,10 +418,22 @@ listaSugerencias.id = 'sugerencias_producto';
 document.body.appendChild(listaSugerencias);
 campoNombre.setAttribute('list', listaSugerencias.id);
 
-// Lo último que se escribe manda: al escribir en un campo se vacía el otro,
-// para que un código viejo no se imponga sobre el nombre que se está buscando
 campoCodigo.addEventListener('input', () => {
   campoNombre.value = '';
+
+  const sinSimbolos = campoCodigo.value.replace(/[^a-zA-Z0-9ñÑ_-]/g, '');
+  if (sinSimbolos !== campoCodigo.value) {
+    campoCodigo.value = sinSimbolos;
+    mostrarMensaje('El código solo puede contener letras, números y guiones');
+    return;
+  }
+
+  if (campoCodigo.value.length > MAX_CODIGO) {
+    campoCodigo.value = campoCodigo.value.slice(0, MAX_CODIGO);
+    mostrarMensaje('El código de producto no puede tener más de 20 caracteres');
+  } else {
+    quitarMensaje();
+  }
 });
 
 let temporizador = null;
@@ -318,6 +441,18 @@ let numeroBusqueda = 0;
 campoNombre.addEventListener('input', () => {
   campoCodigo.value = '';
   clearTimeout(temporizador);
+
+  const sinSimbolos = campoNombre.value.replace(REGEX_TEXTO_INVALIDO, '');
+  if (sinSimbolos !== campoNombre.value) {
+    campoNombre.value = sinSimbolos.slice(0, MAX_BUSQUEDA);
+    mostrarMensaje('La búsqueda por nombre no admite símbolos especiales');
+  } else if (campoNombre.value.length > MAX_BUSQUEDA) {
+    campoNombre.value = campoNombre.value.slice(0, MAX_BUSQUEDA);
+    mostrarMensaje('La búsqueda por nombre no puede tener más de 60 caracteres');
+  } else {
+    quitarMensaje();
+  }
+
   const texto = campoNombre.value.trim();
   if (texto.length < 2) {
     listaSugerencias.innerHTML = '';
@@ -351,8 +486,14 @@ botonConfirmar.addEventListener('click', async () => {
     mostrarMensaje('Tu sesión no es válida. Vuelve a iniciar sesión');
     return;
   }
-  if (!campoProveedor.value.trim()) {
-    mostrarMensaje('Ingresa el proveedor', 'error', true);
+  const proveedorLimpio = campoProveedor.value.trim();
+  if (!proveedorLimpio) {
+    mostrarMensaje('Ingresa el proveedor');
+    campoProveedor.focus();
+    return;
+  }
+  if (proveedorLimpio.length > MAX_PROVEEDOR) {
+    mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres');
     campoProveedor.focus();
     return;
   }
@@ -360,9 +501,9 @@ botonConfirmar.addEventListener('click', async () => {
     mostrarMensaje('Agrega al menos un producto a la compra');
     return;
   }
-  const sinCosto = lineas.find((l) => !(aNumero(l.costo) > 0));
+  const sinCosto = lineas.find((l) => !(aNumero(l.costo) > 0) || aNumero(l.costo) > MAX_COSTO);
   if (sinCosto) {
-    mostrarMensaje('Ingresa el costo unitario de "' + sinCosto.nombre + '"');
+    mostrarMensaje('Ingresa un costo unitario válido (entre $0.01 y $10,000.00) para "' + sinCosto.nombre + '"');
     const campo = document.getElementById('costo_' + sinCosto.id);
     if (campo) campo.focus();
     return;
@@ -376,7 +517,7 @@ botonConfirmar.addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         usuario_id: usuario.id,
-        proveedor: campoProveedor.value,
+        proveedor: proveedorLimpio,
         lineas: lineas.map((l) => ({
           producto_id: l.id,
           cantidad: l.cantidad,
@@ -386,14 +527,14 @@ botonConfirmar.addEventListener('click', async () => {
     });
     const datos = await respuesta.json();
     if (!datos.ok) {
-      mostrarMensaje(datos.mensaje, 'error', datos.mensaje === 'Ingresa el proveedor.');
+      mostrarMensaje(datos.mensaje);
       return;
     }
 
     // Arma los datos del ticket antes de limpiar la pantalla
     const compraParaTicket = {
       folioFormateado: datos.folio_texto,
-      proveedor: campoProveedor.value.trim(),
+      proveedor: proveedorLimpio,
       fecha: campoFecha.value || ahoraTexto(),
       total: datos.total,
       items: lineas.map((l) => ({
