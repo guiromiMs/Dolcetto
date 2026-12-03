@@ -1,40 +1,46 @@
-document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo jale solo cuando toda la estructura HTML ya existe en memoria
-    //<span> de las tarjetas superiores de las lineas 49, 56, 63, 70 de inicio_admin.html  
+document.addEventListener("DOMContentLoaded", () => {
     const spanVentasHoy = document.getElementById("ventas_hoy");
     const spanTicketsEmitidos = document.getElementById("tickets_emitidos");
     const spanProductosActivos = document.getElementById("productos_activos");
     const spanAlertasStock = document.getElementById("alertas_stock");
 
-    //<tbody> de las tablas (cuerpo_movimientos y cuerpo_inv_bajo) en lineas 97 y 130 del inicio_admin.html 
     const tbodyMovimientos = document.getElementById("cuerpo_movimientos");
     const tbodyInvBajo = document.getElementById("cuerpo_inv_bajo");
 
-    // Crea el pie de tabla de Inventario bajo igual que en Reportes: "Mostrando 1–10 de X" y paginación a la derecha
-    const contenedorTablaInv = tbodyInvBajo
-        ? (tbodyInvBajo.closest(".tabla_scroll") || tbodyInvBajo.closest("table"))
-        : null;
+    // Helper para crear el pie de tabla igual que en Reportes ("Mostrando X–Y de Z" + botones ‹ 1 2 3 ›)
+    function crearPiePaginacion(tbody, idNav, ariaLabel) {
+        const contenedorTabla = tbody
+            ? (tbody.closest(".tabla_scroll") || tbody.closest("table"))
+            : null;
 
-    let spanConteoInvBajo = null;
-    let navPaginacionInvBajo = null;
+        if (!contenedorTabla || !contenedorTabla.parentNode) {
+            return { spanConteo: null, navPaginacion: null };
+        }
 
-    if (contenedorTablaInv && contenedorTablaInv.parentNode) {
-        const pieTablaInv = document.createElement("div");
-        pieTablaInv.className = "pie_tabla";
+        const pieTabla = document.createElement("div");
+        pieTabla.className = "pie_tabla";
 
-        spanConteoInvBajo = document.createElement("span");
-        spanConteoInvBajo.textContent = "Mostrando 0–0 de 0";
+        const spanConteo = document.createElement("span");
+        spanConteo.textContent = "Mostrando 0–0 de 0";
 
-        navPaginacionInvBajo = document.createElement("nav");
-        navPaginacionInvBajo.className = "paginacion";
-        navPaginacionInvBajo.id = "paginacion_inv_bajo";
-        navPaginacionInvBajo.setAttribute("aria-label", "Paginación de inventario bajo");
+        const navPaginacion = document.createElement("nav");
+        navPaginacion.className = "paginacion";
+        navPaginacion.id = idNav;
+        navPaginacion.setAttribute("aria-label", ariaLabel);
 
-        pieTablaInv.appendChild(spanConteoInvBajo);
-        pieTablaInv.appendChild(navPaginacionInvBajo);
-        contenedorTablaInv.insertAdjacentElement("afterend", pieTablaInv);
+        pieTabla.appendChild(spanConteo);
+        pieTabla.appendChild(navPaginacion);
+        contenedorTabla.insertAdjacentElement("afterend", pieTabla);
+
+        return { spanConteo, navPaginacion };
     }
 
-    // Banner global arriba de las tarjetas para avisar si falla la conexión con SQLite
+    const { spanConteo: spanConteoMovimientos, navPaginacion: navPaginacionMovimientos } =
+        crearPiePaginacion(tbodyMovimientos, "paginacion_movimientos", "Paginación de movimientos recientes");
+
+    const { spanConteo: spanConteoInvBajo, navPaginacion: navPaginacionInvBajo } =
+        crearPiePaginacion(tbodyInvBajo, "paginacion_inv_bajo", "Paginación de inventario bajo");
+
     const bannerInicio = document.createElement("p");
     bannerInicio.id = "msj_error_inicio";
     bannerInicio.setAttribute("role", "alert");
@@ -65,37 +71,30 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
         bannerInicio.textContent = "";
     }
 
-    //cuantas filas mostrar al inicio y a partir de cuantas piezas se considera stock bajo
-    const LIMITE_MOVIMIENTOS_INICIAL = 5;
+    const POR_PAGINA_MOVIMIENTOS = 10;
     const UMBRAL_STOCK_BAJO = 10;
     const POR_PAGINA_INV_BAJO = 10;
-    
-    //Guardan en memoria la lista completa que llega del servidor y controlan paginación/expansión
+
     let todosLosMovimientos = [];
-    let mostrandoTodosMovimientos = false;
+    let paginaMovimientosActual = 1;
     let todoInventarioBajo = [];
     let paginaInvBajoActual = 1;
 
-    //Intl.NumberFormat("es-MX") para convertir numeros como 8000 en formato 8,000.00
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
     });
 
-    //toma un texto (prefijo) y un numero,los une con un - asegurandose de que el numero siempre tenga al menos 4 digitos V-0004
     function formatearFolio(prefijo, numero) {
-        return `${prefijo}-${String(numero).padStart(4, "0")}`;//4 es la cantidad de digitos que debe tener si no lo tiene rellena con 0
+        return `${prefijo}-${String(numero).padStart(4, "0")}`;
     }
 
-    /*pone el color CSS, chip_ok verde para Venta,
-    chip_info azul para Compra, chip_bajo rojo para Devolución */
     function obtenerClaseChipTipo(tipo) {
         if (tipo === "Venta") return "chip_ok";
         if (tipo === "Compra") return "chip_info";
         return "chip_bajo";
     }
 
-    //construyen la URL a donde lleva la flecha › de cada fila ya sea compra, venta o devolucion
     function obtenerEnlaceMovimiento(mov, folioTexto) {
         if (mov.tipo === "Venta") {
             return `historial_ventas.html?folio=${encodeURIComponent(folioTexto)}`;
@@ -106,7 +105,6 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
         return `devolucion_historial.html?folio=${encodeURIComponent(folioTexto)}`;
     }
 
-    //Sobrescribe el .textContent de los 4 <span> superiores con los totales reales
     function renderizarIndicadores(indicadores) {
         spanVentasHoy.textContent = formatoMoneda.format(Number(indicadores.ventasHoy || 0));
         spanTicketsEmitidos.textContent = Number(indicadores.ticketsEmitidos || 0);
@@ -114,20 +112,29 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
         spanAlertasStock.textContent = Number(indicadores.alertasStock || 0);
     }
 
-    function renderizarPaginacionInvBajo(totalRegistros, totalPaginas, desde, hasta) {
-        if (spanConteoInvBajo) {
-            spanConteoInvBajo.textContent = `Mostrando ${desde}–${hasta} de ${totalRegistros}`;
+    function renderizarControlesPaginacion({
+        spanConteo,
+        navPaginacion,
+        paginaActual,
+        totalRegistros,
+        totalPaginas,
+        desde,
+        hasta,
+        onCambiarPagina
+    }) {
+        if (spanConteo) {
+            spanConteo.textContent = `Mostrando ${desde}–${hasta} de ${totalRegistros}`;
         }
 
-        if (!navPaginacionInvBajo) return;
-        navPaginacionInvBajo.innerHTML = "";
+        if (!navPaginacion) return;
+        navPaginacion.innerHTML = "";
 
         const btnAnterior = document.createElement("a");
         btnAnterior.className = "pag_boton";
         btnAnterior.href = "#";
         btnAnterior.setAttribute("aria-label", "Página anterior");
         btnAnterior.textContent = "‹";
-        if (paginaInvBajoActual <= 1) {
+        if (paginaActual <= 1) {
             btnAnterior.setAttribute("aria-disabled", "true");
             btnAnterior.tabIndex = -1;
             btnAnterior.style.opacity = "0.45";
@@ -135,28 +142,27 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
         }
         btnAnterior.addEventListener("click", (e) => {
             e.preventDefault();
-            if (paginaInvBajoActual > 1) {
-                paginaInvBajoActual -= 1;
-                renderizarInventarioBajo();
+            if (paginaActual > 1) {
+                onCambiarPagina(paginaActual - 1);
             }
         });
-        navPaginacionInvBajo.appendChild(btnAnterior);
+        navPaginacion.appendChild(btnAnterior);
 
         let paginas = [];
         if (totalPaginas <= 7) {
             paginas = Array.from({ length: totalPaginas }, (_, idx) => idx + 1);
         } else {
-            const inicio = Math.max(1, Math.min(paginaInvBajoActual - 2, totalPaginas - 4));
+            const inicio = Math.max(1, Math.min(paginaActual - 2, totalPaginas - 4));
             paginas = Array.from({ length: 5 }, (_, idx) => inicio + idx);
         }
 
         paginas.forEach((numero) => {
-            if (numero === paginaInvBajoActual) {
+            if (numero === paginaActual) {
                 const spanActual = document.createElement("span");
                 spanActual.className = "pag_actual";
                 spanActual.setAttribute("aria-current", "page");
                 spanActual.textContent = String(numero);
-                navPaginacionInvBajo.appendChild(spanActual);
+                navPaginacion.appendChild(spanActual);
             } else {
                 const enlacePagina = document.createElement("a");
                 enlacePagina.className = "pag_boton";
@@ -164,10 +170,9 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                 enlacePagina.textContent = String(numero);
                 enlacePagina.addEventListener("click", (e) => {
                     e.preventDefault();
-                    paginaInvBajoActual = numero;
-                    renderizarInventarioBajo();
+                    onCambiarPagina(numero);
                 });
-                navPaginacionInvBajo.appendChild(enlacePagina);
+                navPaginacion.appendChild(enlacePagina);
             }
         });
 
@@ -176,7 +181,7 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
         btnSiguiente.href = "#";
         btnSiguiente.setAttribute("aria-label", "Página siguiente");
         btnSiguiente.textContent = "›";
-        if (paginaInvBajoActual >= totalPaginas) {
+        if (paginaActual >= totalPaginas) {
             btnSiguiente.setAttribute("aria-disabled", "true");
             btnSiguiente.tabIndex = -1;
             btnSiguiente.style.opacity = "0.45";
@@ -184,19 +189,18 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
         }
         btnSiguiente.addEventListener("click", (e) => {
             e.preventDefault();
-            if (paginaInvBajoActual < totalPaginas) {
-                paginaInvBajoActual += 1;
-                renderizarInventarioBajo();
+            if (paginaActual < totalPaginas) {
+                onCambiarPagina(paginaActual + 1);
             }
         });
-        navPaginacionInvBajo.appendChild(btnSiguiente);
+        navPaginacion.appendChild(btnSiguiente);
     }
 
     function renderizarInventarioBajo() {
-        tbodyInvBajo.innerHTML = "";//Limpia el <tbody> 
+        tbodyInvBajo.innerHTML = "";
         const totalRegistros = todoInventarioBajo.length;
 
-        if (totalRegistros === 0) { //Si el arreglo esta vacio, pinta una fila avisando que no hay stock bajo;
+        if (totalRegistros === 0) {
             paginaInvBajoActual = 1;
             tbodyInvBajo.innerHTML = `
                 <tr>
@@ -205,24 +209,28 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                     </td>
                 </tr>
             `;
-            renderizarPaginacionInvBajo(0, 1, 0, 0);
+            renderizarControlesPaginacion({
+                spanConteo: spanConteoInvBajo,
+                navPaginacion: navPaginacionInvBajo,
+                paginaActual: 1,
+                totalRegistros: 0,
+                totalPaginas: 1,
+                desde: 0,
+                hasta: 0,
+                onCambiarPagina: () => {}
+            });
             return;
         }
 
         const totalPaginas = Math.max(1, Math.ceil(totalRegistros / POR_PAGINA_INV_BAJO));
-        if (paginaInvBajoActual > totalPaginas) {
-            paginaInvBajoActual = totalPaginas;
-        }
-        if (paginaInvBajoActual < 1) {
-            paginaInvBajoActual = 1;
-        }
+        if (paginaInvBajoActual > totalPaginas) paginaInvBajoActual = totalPaginas;
+        if (paginaInvBajoActual < 1) paginaInvBajoActual = 1;
 
         const inicio = (paginaInvBajoActual - 1) * POR_PAGINA_INV_BAJO;
         const listaPagina = todoInventarioBajo.slice(inicio, inicio + POR_PAGINA_INV_BAJO);
         const desde = inicio + 1;
         const hasta = inicio + listaPagina.length;
 
-        //si hay productos, recorre la página actual, crea un <tr> por cada uno y arma el enlace compra.html?codigo=...
         listaPagina.forEach((prod) => {
             const tr = document.createElement("tr");
             const codigoUrl = encodeURIComponent(prod.codigo_consulta);
@@ -238,16 +246,27 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
             tbodyInvBajo.appendChild(tr);
         });
 
-        renderizarPaginacionInvBajo(totalRegistros, totalPaginas, desde, hasta);
+        renderizarControlesPaginacion({
+            spanConteo: spanConteoInvBajo,
+            navPaginacion: navPaginacionInvBajo,
+            paginaActual: paginaInvBajoActual,
+            totalRegistros,
+            totalPaginas,
+            desde,
+            hasta,
+            onCambiarPagina: (nuevaPagina) => {
+                paginaInvBajoActual = nuevaPagina;
+                renderizarInventarioBajo();
+            }
+        });
     }
 
-
     function renderizarMovimientos() {
-        tbodyMovimientos.innerHTML = "";//limpia la tabla
+        tbodyMovimientos.innerHTML = "";
+        const totalRegistros = todosLosMovimientos.length;
 
-        /*Valida si hay datos Si la base de datos devuelve un arreglo vacío, inserta una única fila centrada (colspan="6") 
-        con el mensaje y detiene la función con return */
-        if (todosLosMovimientos.length === 0) {
+        if (totalRegistros === 0) {
+            paginaMovimientosActual = 1;
             tbodyMovimientos.innerHTML = `
                 <tr>
                     <td colspan="6" style="text-align: center; padding: 1.25rem;">
@@ -255,33 +274,34 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                     </td>
                 </tr>
             `;
+            renderizarControlesPaginacion({
+                spanConteo: spanConteoMovimientos,
+                navPaginacion: navPaginacionMovimientos,
+                paginaActual: 1,
+                totalRegistros: 0,
+                totalPaginas: 1,
+                desde: 0,
+                hasta: 0,
+                onCambiarPagina: () => {}
+            });
             return;
         }
 
-        /*si no esta vacío el arreglo decide cuantos mostrar 
-        Usa un operador ternario (? :): si mostrandoTodosMovimientos es true, toma todo el arreglo; 
-        si es false, usa .slice(0, 5) para recortar solo los primeros 5*/
-        const listaVisible = mostrandoTodosMovimientos
-            ? todosLosMovimientos
-            : todosLosMovimientos.slice(0, LIMITE_MOVIMIENTOS_INICIAL);
+        const totalPaginas = Math.max(1, Math.ceil(totalRegistros / POR_PAGINA_MOVIMIENTOS));
+        if (paginaMovimientosActual > totalPaginas) paginaMovimientosActual = totalPaginas;
+        if (paginaMovimientosActual < 1) paginaMovimientosActual = 1;
 
-        /*activa el scroll
-        Busca el contenedor padre .tabla_scroll con .closest() y, si está expandido, le aplica altura máxima (340px) 
-        y overflowY = "auto" para que aparezca una barra de desplazamiento vertical*/
-        const contenedorScroll = tbodyMovimientos.closest(".tabla_scroll");
-        if (contenedorScroll) {
-            contenedorScroll.style.maxHeight = mostrandoTodosMovimientos ? "340px" : "";
-            contenedorScroll.style.overflowY = mostrandoTodosMovimientos ? "auto" : "";
-        }
+        const inicio = (paginaMovimientosActual - 1) * POR_PAGINA_MOVIMIENTOS;
+        const listaPagina = todosLosMovimientos.slice(inicio, inicio + POR_PAGINA_MOVIMIENTOS);
+        const desde = inicio + 1;
+        const hasta = inicio + listaPagina.length;
 
-        /*Por cada movimiento (mov), crea una etiqueta <tr> en memoria (document.createElement("tr"))*/
-        listaVisible.forEach((mov) => {
+        listaPagina.forEach((mov) => {
             const tr = document.createElement("tr");
-            const folioTexto = formatearFolio(mov.prefijo, mov.folio);//regresa el folio ej V-0004
-            const claseChip = obtenerClaseChipTipo(mov.tipo);//regresa  si es compra, venta o devolucion
-            const urlDestino = obtenerEnlaceMovimiento(mov, folioTexto);//Decide a que página HTML debe mandar el enlace › de esa fila
+            const folioTexto = formatearFolio(mov.prefijo, mov.folio);
+            const claseChip = obtenerClaseChipTipo(mov.tipo);
+            const urlDestino = obtenerEnlaceMovimiento(mov, folioTexto);
 
-            /*Rellena las 6 celdas <td> con innerHTML respetando las clases CSS exactas del HTML (col_folio, col_tipo, col_usuario, col_fecha, col_total, col_accion) y las pega dentro del <tbody> con appendChild(tr). */
             tr.innerHTML = `
                 <td class="col_folio">${folioTexto}</td>
                 <td class="col_tipo"><span class="chip ${claseChip}">${mov.tipo}</span></td>
@@ -295,35 +315,24 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
             tbodyMovimientos.appendChild(tr);
         });
 
-        //Agrega el botón "Ver más / Mostrar menos"
-        if (todosLosMovimientos.length > LIMITE_MOVIMIENTOS_INICIAL) {
-            const trToggle = document.createElement("tr");
-            const restantes = todosLosMovimientos.length - LIMITE_MOVIMIENTOS_INICIAL;
-
-            trToggle.innerHTML = `
-                <td colspan="6" style="text-align: center; padding: 0.75rem;">
-                    <button type="button" id="btn_toggle_movimientos" class="enlace" style="background: none; border: none; cursor: pointer; font: inherit;">
-                        ${mostrandoTodosMovimientos
-                            ? "Mostrar solo los 5 más recientes ▲"
-                            : `Deslizar / ver ${restantes} movimientos más ▼`}
-                    </button>
-                </td>
-            `;
-            tbodyMovimientos.appendChild(trToggle);
-
-            document.getElementById("btn_toggle_movimientos").addEventListener("click", () => {
-                mostrandoTodosMovimientos = !mostrandoTodosMovimientos;
+        renderizarControlesPaginacion({
+            spanConteo: spanConteoMovimientos,
+            navPaginacion: navPaginacionMovimientos,
+            paginaActual: paginaMovimientosActual,
+            totalRegistros,
+            totalPaginas,
+            desde,
+            hasta,
+            onCambiarPagina: (nuevaPagina) => {
+                paginaMovimientosActual = nuevaPagina;
                 renderizarMovimientos();
-            });
-        }
+            }
+        });
     }
 
-    //Función asíncrona permite usar "await" para esperar la respuesta del servidor sin congelar la pagina
     async function inicializarInicio() {
         try {
-            //Envía una petición HTTP GET al servidor pasando el umbral (10) como parámetro en la URL
-            const respuesta = await fetch(`/api/inicio?umbral=${UMBRAL_STOCK_BAJO}`, { cache: "no-store" }); /*peticion HTTP para el server */
-            // Convierte el cuerpo de la respuesta (que viene en texto JSON) a un objeto usable en JavaScript
+            const respuesta = await fetch(`/api/inicio?umbral=${UMBRAL_STOCK_BAJO}`, { cache: "no-store" });
             const datos = await respuesta.json();
 
             if (!respuesta.ok || !datos.ok) {
@@ -331,19 +340,16 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
             }
 
             ocultarErrorInicio();
-            //Dibuja los 4 números de las tarjetas superiores (ventas hoy, tickets, productos activos, alertas)
             renderizarIndicadores(datos.indicadores);
-            //Guarda el arreglo de movimientos en la variable global (si viene vacío, usa [] para evitar errores)
+
             todosLosMovimientos = datos.movimientos || [];
-            //Dibuja las filas de la tabla "Movimientos recientes" usando todosLosMovimientos
             renderizarMovimientos();
-            //Guarda y pagina en tiempo real la tabla "Inventario bajo"
+
             todoInventarioBajo = datos.inventarioBajo || [];
             renderizarInventarioBajo();
         } catch (error) {
             console.error("Error al inicializar inicio_admin:", error);
             mostrarErrorInicio("No se pudieron cargar los indicadores desde la base de datos. Verifica la conexión con el servidor.");
-            // Pinta una fila de error en rojo dentro de la tabla de movimientos
             tbodyMovimientos.innerHTML = `
                 <tr>
                     <td colspan="6" style="text-align: center; padding: 1.25rem; color: #b42318;">
@@ -351,7 +357,17 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                     </td>
                 </tr>
             `;
-            // Pinta una fila de error en rojo dentro de la tabla de inventario bajo
+            renderizarControlesPaginacion({
+                spanConteo: spanConteoMovimientos,
+                navPaginacion: navPaginacionMovimientos,
+                paginaActual: 1,
+                totalRegistros: 0,
+                totalPaginas: 1,
+                desde: 0,
+                hasta: 0,
+                onCambiarPagina: () => {}
+            });
+
             tbodyInvBajo.innerHTML = `
                 <tr>
                     <td colspan="4" style="text-align: center; padding: 1.25rem; color: #b42318;">
@@ -359,12 +375,19 @@ document.addEventListener("DOMContentLoaded", () => { //Garantiza que el codigo 
                     </td>
                 </tr>
             `;
-            renderizarPaginacionInvBajo(0, 1, 0, 0);
+            renderizarControlesPaginacion({
+                spanConteo: spanConteoInvBajo,
+                navPaginacion: navPaginacionInvBajo,
+                paginaActual: 1,
+                totalRegistros: 0,
+                totalPaginas: 1,
+                desde: 0,
+                hasta: 0,
+                onCambiarPagina: () => {}
+            });
         }
     }
 
     inicializarInicio();
-    /* si el administrador estaba viendo la pestaña de Productos o Venta, registra algo nuevo y luego regresa a la pestaña de Inicio,
-    En ese instante vuelve a llamar a inicializarInicio automaticamente para actualizar los totales y las tablas sin tener que presionar F5 */
     window.addEventListener("focus", inicializarInicio);
 });
