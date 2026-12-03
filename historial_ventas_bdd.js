@@ -134,6 +134,9 @@ function listarVentas(filtros = {}) {
     };
   });
 
+  const desde = total === 0 ? 0 : offset + 1;
+  const hasta = total === 0 ? 0 : offset + ventas.length;
+
   return {
     ok: true,
     resumen: {
@@ -144,7 +147,9 @@ function listarVentas(filtros = {}) {
     pagina,
     porPagina: POR_PAGINA_VENTAS,
     total,
-    totalPaginas
+    totalPaginas,
+    desde,
+    hasta
   };
 }
 

@@ -15,6 +15,13 @@ document.addEventListener("DOMContentLoaded", () => {
         })[c]);
     }
 
+    function formatearRol(rol) {
+        const limpio = String(rol || "").trim().toLowerCase();
+        if (limpio === "admin" || limpio === "administrador") return "Administrador";
+        if (limpio === "operador") return "Operador";
+        return limpio ? limpio.charAt(0).toUpperCase() + limpio.slice(1) : "—";
+    }
+
     function renderizarTablaUsuarios(usuarios) {
         tbodyUsuarios.innerHTML = "";
         const total = usuarios.length;
@@ -23,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (total === 0) {
             tbodyUsuarios.innerHTML = `
                 <tr>
-                    <td colspan="5" style="text-align: center; padding: 1.25rem;">
+                    <td colspan="7" style="text-align: center; padding: 1.25rem;">
                         No hay usuarios registrados.
                     </td>
                 </tr>
@@ -35,13 +42,17 @@ document.addEventListener("DOMContentLoaded", () => {
             const estaActivo = Number(u.activo) === 1;
             const claseEstado = estaActivo ? "activo" : "inactivo";
             const textoEstado = estaActivo ? "Activo" : "Inactivo";
+            const nombreCompleto = String(u.nombre_completo || u.nombre || "").trim() || "—";
+            const rolTexto = formatearRol(u.rol);
 
             const tr = document.createElement("tr");
             tr.innerHTML = `
                 <td>${Number(u.id)}</td>
                 <td>${escaparHTML(u.usuario)}</td>
                 <td>••••••••</td>
+                <td>${escaparHTML(nombreCompleto)}</td>
                 <td><span class="etiqueta_estado ${claseEstado}">${textoEstado}</span></td>
+                <td>${escaparHTML(rolTexto)}</td>
                 <td class="col-acciones">
                     <div class="usuarios-acciones">
                         <button type="button" class="btn-tabla-editar" data-id="${Number(u.id)}" title="Editar">
@@ -67,7 +78,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const lista = datos.usuarios || [];
             const estadoActualJSON = JSON.stringify(lista);
 
-            // redibuja la tabla si cambio algun dato o estado en la base de datos
+            // Redibuja la tabla solo si cambió algún dato, rol o estado en la base de datos
             if (estadoActualJSON !== ultimoEstadoJSON) {
                 ultimoEstadoJSON = estadoActualJSON;
                 renderizarTablaUsuarios(lista);
@@ -77,7 +88,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!ultimoEstadoJSON) {
                 tbodyUsuarios.innerHTML = `
                     <tr>
-                        <td colspan="5" style="text-align: center; padding: 1.25rem; color: #b42318;">
+                        <td colspan="7" style="text-align: center; padding: 1.25rem; color: #b42318;">
                             No se pudieron cargar los usuarios desde la base de datos.
                         </td>
                     </tr>

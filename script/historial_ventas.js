@@ -17,7 +17,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = document.getElementById("cuerpo_ventas");
     const navPaginacion = document.getElementById("paginacion");
 
+    // Crea el pie de tabla igual que en Reportes: "Mostrando 1–10 de 21" a la izquierda y paginación a la derecha
+    let spanConteoPaginacion = document.querySelector(".pie_tabla > span");
+    if (!spanConteoPaginacion && navPaginacion && navPaginacion.parentNode) {
+        const pieTabla = document.createElement("div");
+        pieTabla.className = "pie_tabla";
+        spanConteoPaginacion = document.createElement("span");
+        spanConteoPaginacion.textContent = "Mostrando 0–0 de 0";
+        navPaginacion.parentNode.insertBefore(pieTabla, navPaginacion);
+        pieTabla.appendChild(spanConteoPaginacion);
+        pieTabla.appendChild(navPaginacion);
+    }
+
     const MAX_DIGITOS_FOLIO = 9;
+    const POR_PAGINA_DEFECTO = 10;
 
     // Banner arriba de la tabla para errores al abrir "Ver detalle"
     const bannerVentas = document.createElement("p");
@@ -355,10 +368,25 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function renderizarPaginacion(pagina, totalPaginas) {
-        navPaginacion.innerHTML = "";
+    function renderizarPaginacion(info) {
+        const pagina = Number(info.pagina || 1);
+        const totalPaginas = Number(info.totalPaginas || 1);
+        const totalRegistros = Number(info.totalRegistros || 0);
+        const porPagina = Number(info.porPagina || POR_PAGINA_DEFECTO);
+        const cantidadEnPagina = Number(info.cantidadEnPagina || 0);
 
-        if (totalPaginas <= 1) return;
+        const desde = totalRegistros === 0
+            ? 0
+            : Number(info.desde ?? ((pagina - 1) * porPagina + 1));
+        const hasta = totalRegistros === 0
+            ? 0
+            : Number(info.hasta ?? ((pagina - 1) * porPagina + cantidadEnPagina));
+
+        if (spanConteoPaginacion) {
+            spanConteoPaginacion.textContent = `Mostrando ${desde}–${hasta} de ${totalRegistros}`;
+        }
+
+        navPaginacion.innerHTML = "";
 
         const btnAnterior = document.createElement("a");
         btnAnterior.className = "pag_boton";
@@ -366,7 +394,9 @@ document.addEventListener("DOMContentLoaded", () => {
         btnAnterior.setAttribute("aria-label", "Página anterior");
         btnAnterior.textContent = "‹";
         if (pagina <= 1) {
-            btnAnterior.style.opacity = "0.4";
+            btnAnterior.setAttribute("aria-disabled", "true");
+            btnAnterior.tabIndex = -1;
+            btnAnterior.style.opacity = "0.45";
             btnAnterior.style.pointerEvents = "none";
         }
         btnAnterior.addEventListener("click", (e) => {
@@ -375,25 +405,33 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         navPaginacion.appendChild(btnAnterior);
 
-        for (let i = 1; i <= totalPaginas; i++) {
-            if (i === pagina) {
+        let paginas = [];
+        if (totalPaginas <= 7) {
+            paginas = Array.from({ length: totalPaginas }, (_, idx) => idx + 1);
+        } else {
+            const inicio = Math.max(1, Math.min(pagina - 2, totalPaginas - 4));
+            paginas = Array.from({ length: 5 }, (_, idx) => inicio + idx);
+        }
+
+        paginas.forEach((numero) => {
+            if (numero === pagina) {
                 const spanActual = document.createElement("span");
                 spanActual.className = "pag_actual";
                 spanActual.setAttribute("aria-current", "page");
-                spanActual.textContent = String(i);
+                spanActual.textContent = String(numero);
                 navPaginacion.appendChild(spanActual);
             } else {
                 const enlacePagina = document.createElement("a");
                 enlacePagina.className = "pag_boton";
                 enlacePagina.href = "#";
-                enlacePagina.textContent = String(i);
+                enlacePagina.textContent = String(numero);
                 enlacePagina.addEventListener("click", (e) => {
                     e.preventDefault();
-                    consultarVentas(i);
+                    consultarVentas(numero);
                 });
                 navPaginacion.appendChild(enlacePagina);
             }
-        }
+        });
 
         const btnSiguiente = document.createElement("a");
         btnSiguiente.className = "pag_boton";
@@ -401,7 +439,9 @@ document.addEventListener("DOMContentLoaded", () => {
         btnSiguiente.setAttribute("aria-label", "Página siguiente");
         btnSiguiente.textContent = "›";
         if (pagina >= totalPaginas) {
-            btnSiguiente.style.opacity = "0.4";
+            btnSiguiente.setAttribute("aria-disabled", "true");
+            btnSiguiente.tabIndex = -1;
+            btnSiguiente.style.opacity = "0.45";
             btnSiguiente.style.pointerEvents = "none";
         }
         btnSiguiente.addEventListener("click", (e) => {
@@ -416,7 +456,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const query = construirQueryParams(paginaActual);
 
         try {
-            const resp = await fetch(`/api/ventas?${query}`);
+            const resp = await fetch(`/api/ventas?${query}`, { cache: "no-store" });
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
@@ -424,13 +464,24 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             ocultarErrorVentas();
-            spanVentasRegistradas.textContent = Number(datos.resumen.ventasRegistradas || 0);
+            const ventas = datos.ventas || [];
+            const totalRegistros = Number(datos.total ?? datos.resumen?.ventasRegistradas ?? 0);
+
+            spanVentasRegistradas.textContent = totalRegistros;
             spanTotalFacturado.textContent = formatoMoneda.format(
-                Number(datos.resumen.totalFacturado || 0)
+                Number(datos.resumen?.totalFacturado || 0)
             );
 
-            renderizarTablaVentas(datos.ventas || []);
-            renderizarPaginacion(datos.pagina || 1, datos.totalPaginas || 1);
+            renderizarTablaVentas(ventas);
+            renderizarPaginacion({
+                pagina: datos.pagina || 1,
+                totalPaginas: datos.totalPaginas || 1,
+                totalRegistros,
+                porPagina: datos.porPagina || POR_PAGINA_DEFECTO,
+                cantidadEnPagina: ventas.length,
+                desde: datos.desde,
+                hasta: datos.hasta
+            });
         } catch (error) {
             console.error("Error al consultar historial de ventas:", error);
             tbodyVentas.innerHTML = `
@@ -440,6 +491,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     </td>
                 </tr>
             `;
+            renderizarPaginacion({
+                pagina: 1,
+                totalPaginas: 1,
+                totalRegistros: 0,
+                cantidadEnPagina: 0,
+                desde: 0,
+                hasta: 0
+            });
         }
     }
 
