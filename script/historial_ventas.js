@@ -204,30 +204,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function cargarCajeros() {
         try {
-            const resp = await fetch("/api/ventas/cajeros");
+            const resp = await fetch("/api/ventas/cajeros", { cache: "no-store" });
             const datos = await resp.json();
             if (!resp.ok || !datos.ok) return;
 
-            const soloCajeros = (datos.cajeros || []).filter((c) => {
-                const usuario = String(c.usuario || "").trim().toLowerCase();
-                const nombre = String(c.nombre || "").trim().toLowerCase();
-                const rol = String(c.rol || "").trim().toLowerCase();
+            const seleccionPrevia = selCajero.value;
 
-                return (
-                    usuario !== "admin" &&
-                    rol !== "administrador" &&
-                    rol !== "admin" &&
-                    !nombre.includes("administrador")
-                );
+            const soloOperadores = (datos.cajeros || []).filter((c) => {
+                const rol = String(c.rol || "").trim().toLowerCase();
+                return rol === "operador";
             });
 
             selCajero.innerHTML = '<option value="">Todos los cajeros</option>';
-            soloCajeros.forEach((c) => {
+            soloOperadores.forEach((c) => {
                 const option = document.createElement("option");
                 option.value = c.usuario;
                 option.textContent = `${c.nombre} (${c.usuario})`;
                 selCajero.appendChild(option);
             });
+
+            if (seleccionPrevia) {
+                selCajero.value = seleccionPrevia;
+            }
         } catch (error) {
             console.error("Error al cargar lista de cajeros:", error);
         }
@@ -736,5 +734,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     inicializarHistorialVentas();
 
-    window.addEventListener("focus", () => consultarVentas(paginaActual));
+    window.addEventListener("focus", async () => {
+        await cargarCajeros();
+        await consultarVentas(paginaActual);
+    });
 });
