@@ -70,16 +70,39 @@ const mensaje = document.createElement('p');
 mensaje.className = 'msj_error';
 mensaje.setAttribute('role', 'alert');
 
-function mostrarMensaje(texto, tipo) {
+function limpiarEstiloCajaMensaje() {
+  mensaje.style.backgroundColor = '';
+  mensaje.style.border = '';
+  mensaje.style.padding = '';
+  mensaje.style.borderRadius = '';
+}
+
+function mostrarMensaje(texto, tipo, estiloDevolucion = false) {
   mensaje.textContent = texto;
-  mensaje.style.color = tipo === 'ok' ? '#356F4B' : '';
-  mensaje.style.fontWeight = tipo === 'ok' ? '600' : '';
+  limpiarEstiloCajaMensaje();
+
+  if (tipo === 'ok') {
+    mensaje.style.color = '#356F4B';
+    mensaje.style.fontWeight = '600';
+  } else if (estiloDevolucion) {
+    mensaje.style.color = '#b42318';
+    mensaje.style.backgroundColor = '#fef3f2';
+    mensaje.style.border = '1px solid #fecdca';
+    mensaje.style.padding = '0.65rem 1rem';
+    mensaje.style.borderRadius = '10px';
+    mensaje.style.fontWeight = '';
+  } else {
+    mensaje.style.color = '';
+    mensaje.style.fontWeight = '';
+  }
+
   if (!mensaje.isConnected) {
     document.querySelector('.barra_total').before(mensaje);
   }
 }
 
 function quitarMensaje() {
+  limpiarEstiloCajaMensaje();
   mensaje.remove();
 }
 
@@ -329,7 +352,7 @@ botonConfirmar.addEventListener('click', async () => {
     return;
   }
   if (!campoProveedor.value.trim()) {
-    mostrarMensaje('Ingresa el proveedor');
+    mostrarMensaje('Ingresa el proveedor', 'error', true);
     campoProveedor.focus();
     return;
   }
@@ -363,7 +386,7 @@ botonConfirmar.addEventListener('click', async () => {
     });
     const datos = await respuesta.json();
     if (!datos.ok) {
-      mostrarMensaje(datos.mensaje);
+      mostrarMensaje(datos.mensaje, 'error', datos.mensaje === 'Ingresa el proveedor.');
       return;
     }
 

@@ -77,19 +77,19 @@ campoCodigo.addEventListener('keydown', (evento) => {
   if (evento.ctrlKey || evento.metaKey || evento.altKey) return;
   if (teclasPermitidas.includes(evento.key)) return;
 
-  if (!/^\d$/.test(evento.key)) {
+  if (!/^[\p{L}\p{N}]$/u.test(evento.key)) {
     evento.preventDefault();
-    msjCodigo.textContent = 'El código de barras solo acepta números';
+    msjCodigo.textContent = 'El código de barras solo acepta letras y números';
     msjCodigo.classList.remove('oculto');
   }
 });
 
 campoCodigo.addEventListener('input', () => {
-  const limpio = campoCodigo.value.replace(/\D+/g, '');
+  const limpio = campoCodigo.value.replace(/[^\p{L}\p{N}]+/gu, '');
   if (campoCodigo.value !== limpio) {
     campoCodigo.value = limpio;
   }
-  if (/^\d+$/.test(campoCodigo.value)) {
+  if (/^[\p{L}\p{N}]+$/u.test(campoCodigo.value)) {
     msjCodigo.classList.add('oculto');
   }
 });

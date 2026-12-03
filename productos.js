@@ -17,13 +17,13 @@ function detectarTipoImagen(buffer) {
 function error(mensaje, campo) {
   return { ok: false, mensaje, campo: campo || null };
 }
-const CODIGO_SOLO_NUMEROS = /^\d+$/;
+const CODIGO_ALFANUMERICO = /^[\p{L}\p{N}]+$/u;
 
 function validarCodigo(codigo) {
-  if (!codigo) return error('Ingresa el código de barras / QR', 'codigo');
-  if (codigo.length > 50) return error('El código no puede tener más de 50 caracteres.', 'codigo');
-  if (!CODIGO_SOLO_NUMEROS.test(codigo)) {
-    return error('El código de barras solo puede contener números', 'codigo');
+  if (!codigo) return error('Ingresa el código de barras', 'codigo');
+  if (codigo.length > 50) return error('El código no puede tener más de 50 caracteres', 'codigo');
+  if (!CODIGO_ALFANUMERICO.test(codigo)) {
+    return error('El código de barras solo puede contener letras y números', 'codigo');
   }
   return null;
 }
