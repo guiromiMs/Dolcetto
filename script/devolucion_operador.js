@@ -120,18 +120,14 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
     main.appendChild(contenedorPaso2);
 
-    // Banner de alertas en Paso 1
+    // Banner de alertas en Paso 1: ubicado en la tarjeta superior "Buscar venta", debajo del campo Folio de venta
     const bannerPaso1 = document.createElement("p");
     bannerPaso1.id = "msj_paso1_dev";
     bannerPaso1.className = "msj_error oculto";
     bannerPaso1.setAttribute("role", "alert");
-    bannerPaso1.style.marginBottom = "0.75rem";
-    const tablaPaso1 = seccionesPaso1[1].querySelector(".tabla-caja, .tabla_scroll, table");
-    if (tablaPaso1) {
-        seccionesPaso1[1].insertBefore(bannerPaso1, tablaPaso1);
-    } else {
-        seccionesPaso1[1].prepend(bannerPaso1);
-    }
+    bannerPaso1.style.marginTop = "0.75rem";
+    bannerPaso1.style.marginBottom = "0";
+    seccionesPaso1[0].appendChild(bannerPaso1);
 
     const elFolioVenta = document.getElementById("dev-folio-venta");
     const elFechaVenta = document.getElementById("dev-fecha-venta");
@@ -572,23 +568,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const valorFolio = inputFolio.value.trim();
-        if (valorFolio) {
-            const soloDigitos = valorFolio.replace(/\D/g, "");
-            if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
-                mostrarMensajeEnPantalla(
-                    bannerPaso1,
-                    "Escribe un folio válido de hasta 9 dígitos, por ejemplo V-0042",
-                    "error"
-                );
-                inputFolio.focus();
-                return;
-            }
-        }
-
-        if (!valorFolio && (!inputFecha || !inputFecha.value)) {
+        if (!valorFolio) {
             mostrarMensajeEnPantalla(
                 bannerPaso1,
-                "Escribe un folio o selecciona la fecha de hoy para buscar",
+                "Ingresa un folio de venta para buscar, por ejemplo V-0042",
+                "error"
+            );
+            inputFolio.focus();
+            return;
+        }
+
+        const soloDigitos = valorFolio.replace(/\D/g, "");
+        if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
+            mostrarMensajeEnPantalla(
+                bannerPaso1,
+                "Escribe un folio válido de hasta 9 dígitos, por ejemplo V-0042",
                 "error"
             );
             inputFolio.focus();
