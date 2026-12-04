@@ -195,7 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!usuarios || usuarios.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="5" style="text-align: center; padding: 1.25rem;">
+          <td colspan="6" style="text-align: center; padding: 1.25rem;">
             No se encontraron movimientos en la fecha seleccionada
           </td>
         </tr>
@@ -209,6 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <tr>
           <td class="col_usuario">${escaparHTML(u.usuario)}</td>
           <td class="col_cantidad al_derecha">${fmtEntero(u.tickets)}</td>
+          <td class="col_tickets_dev al_derecha">0</td>
           <td class="col_total al_derecha">$${fmtMoneda(u.ventas)}</td>
           <td class="col_total al_derecha imp_rojo">−$${fmtMoneda(u.devoluciones)}</td>
           <td class="col_total al_derecha ${u.total_neto < 0 ? 'imp_rojo' : ''}">
@@ -292,7 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tbody) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="5" style="text-align: center; padding: 1.25rem; color: #b42318;">
+            <td colspan="6" style="text-align: center; padding: 1.25rem; color: #b42318;">
               No se pudo cargar el cierre de caja desde la base de datos
             </td>
           </tr>
