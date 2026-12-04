@@ -10,6 +10,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const contenedorPaginacion = seccionesPaso1[1].querySelector(".dol_paginacion");
 
     const MAX_DIGITOS_FOLIO = 9;
+    const LIMITE_POR_PAGINA = 5;
+
+    // Crea el pie de tabla con "Mostrando X–Y de Z" a la izquierda y los botones a la derecha
+    const pieTablaVentas = document.createElement("div");
+    pieTablaVentas.className = "pie_tabla";
+
+    const spanConteoVentas = document.createElement("span");
+    spanConteoVentas.textContent = "Mostrando 0–0 de 0";
+
+    if (contenedorPaginacion && contenedorPaginacion.parentNode) {
+        contenedorPaginacion.style.marginTop = "0";
+        contenedorPaginacion.parentNode.insertBefore(pieTablaVentas, contenedorPaginacion);
+        pieTablaVentas.appendChild(spanConteoVentas);
+        pieTablaVentas.appendChild(contenedorPaginacion);
+    }
 
     // Limpiar de inmediato cualquier fila estática del HTML
     tbodyVentas.innerHTML = "";
@@ -105,18 +120,14 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
     main.appendChild(contenedorPaso2);
 
-    // Banner de alertas en Paso 1
+    // Banner de alertas en Paso 1: ubicado en la tarjeta superior "Buscar venta", debajo del campo Folio de venta
     const bannerPaso1 = document.createElement("p");
     bannerPaso1.id = "msj_paso1_dev";
     bannerPaso1.className = "msj_error oculto";
     bannerPaso1.setAttribute("role", "alert");
-    bannerPaso1.style.marginBottom = "0.75rem";
-    const tablaPaso1 = seccionesPaso1[1].querySelector(".tabla-caja, .tabla_scroll, table");
-    if (tablaPaso1) {
-        seccionesPaso1[1].insertBefore(bannerPaso1, tablaPaso1);
-    } else {
-        seccionesPaso1[1].prepend(bannerPaso1);
-    }
+    bannerPaso1.style.marginTop = "0.75rem";
+    bannerPaso1.style.marginBottom = "0";
+    seccionesPaso1[0].appendChild(bannerPaso1);
 
     const elFolioVenta = document.getElementById("dev-folio-venta");
     const elFechaVenta = document.getElementById("dev-fecha-venta");
@@ -291,9 +302,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function renderizarPaginacion(paginacion) {
+    function renderizarPaginacion(paginacion, cantidadEnPagina = 0) {
+        const pagina = Number(paginacion.pagina || 1);
+        const totalPaginas = Math.max(1, Number(paginacion.totalPaginas || 1));
+        const totalRegistros = Number(paginacion.totalRegistros || 0);
+
+        const desde = totalRegistros === 0 || cantidadEnPagina === 0
+            ? 0
+            : (pagina - 1) * LIMITE_POR_PAGINA + 1;
+        const hasta = totalRegistros === 0 || cantidadEnPagina === 0
+            ? 0
+            : desde + cantidadEnPagina - 1;
+
+        spanConteoVentas.textContent = `Mostrando ${desde}–${hasta} de ${totalRegistros}`;
+
         contenedorPaginacion.innerHTML = "";
-        const { pagina, totalPaginas } = paginacion;
 
         const btnPrev = document.createElement("button");
         btnPrev.type = "button";
@@ -371,18 +394,22 @@ document.addEventListener("DOMContentLoaded", () => {
         if (folio) params.set("folio", folio);
         params.set("fecha", fecha || hoy);
         params.set("pagina", String(pagina));
-        params.set("limite", "5");
+        params.set("limite", String(LIMITE_POR_PAGINA));
 
         try {
-            const resp = await fetch(`/api/devoluciones/ventas?${params.toString()}`);
+            const resp = await fetch(`/api/devoluciones/ventas?${params.toString()}`, { cache: "no-store" });
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
                 throw new Error(datos.mensaje || "Error al buscar ventas");
             }
 
-            renderizarTablaVentas(datos.ventas || []);
-            renderizarPaginacion(datos.paginacion || { pagina: 1, totalPaginas: 1 });
+            const ventas = datos.ventas || [];
+            renderizarTablaVentas(ventas);
+            renderizarPaginacion(
+                datos.paginacion || { pagina: 1, totalPaginas: 1, totalRegistros: ventas.length },
+                ventas.length
+            );
         } catch (error) {
             console.error("Error al consultar ventas:", error);
             tbodyVentas.innerHTML = `
@@ -392,6 +419,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     </td>
                 </tr>
             `;
+            renderizarPaginacion({ pagina: 1, totalPaginas: 1, totalRegistros: 0 }, 0);
         }
     }
 
@@ -540,23 +568,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const valorFolio = inputFolio.value.trim();
-        if (valorFolio) {
-            const soloDigitos = valorFolio.replace(/\D/g, "");
-            if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
-                mostrarMensajeEnPantalla(
-                    bannerPaso1,
-                    "Escribe un folio válido de hasta 9 dígitos, por ejemplo V-0042",
-                    "error"
-                );
-                inputFolio.focus();
-                return;
-            }
-        }
-
-        if (!valorFolio && (!inputFecha || !inputFecha.value)) {
+        if (!valorFolio) {
             mostrarMensajeEnPantalla(
                 bannerPaso1,
-                "Escribe un folio o selecciona la fecha de hoy para buscar",
+                "Ingresa un folio de venta para buscar, por ejemplo V-0042",
+                "error"
+            );
+            inputFolio.focus();
+            return;
+        }
+
+        const soloDigitos = valorFolio.replace(/\D/g, "");
+        if (soloDigitos.length === 0 || soloDigitos.length > MAX_DIGITOS_FOLIO) {
+            mostrarMensajeEnPantalla(
+                bannerPaso1,
+                "Escribe un folio válido de hasta 9 dígitos, por ejemplo V-0042",
                 "error"
             );
             inputFolio.focus();

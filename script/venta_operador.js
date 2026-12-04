@@ -20,8 +20,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnPagar = panelVenta.querySelector(".btn-pagar");
     const btnVaciar = panelVenta.querySelector(".btn-vaciar");
 
+    const LIMITE_CODIGO_BARRAS = 20;
+    const LIMITE_BUSCAR_NOMBRE = 60;
+    const MAX_CANTIDAD = 10000;
+
+    // Límites nativos en los campos de entrada
+    inputCodigo.maxLength = LIMITE_CODIGO_BARRAS;
+    inputBuscarNombre.maxLength = LIMITE_BUSCAR_NOMBRE;
+    inputContador.maxLength = String(MAX_CANTIDAD).length;
+
     // Estilo integrado para que el input #contador conserve exactamente la apariencia del selector
-    inputContador.style.width = "2.6rem";
+    inputContador.style.width = "3.4rem";
     inputContador.style.border = "none";
     inputContador.style.background = "transparent";
     inputContador.style.textAlign = "center";
@@ -110,7 +119,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Bloquea teclas no numéricas (puntos decimales, signos, letras) y el 0 como primer dígito
+    // Bloquea teclas no numéricas, cero inicial y cualquier dígito que exceda 10,000
     function bloquearTeclasNoEnteras(evento, input) {
         const teclasPermitidas = [
             "Backspace",
@@ -140,20 +149,32 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const todoSeleccionado =
-            input.selectionStart === 0 && input.selectionEnd === input.value.length;
+        const inicio = input.selectionStart ?? input.value.length;
+        const fin = input.selectionEnd ?? input.value.length;
+        const todoSeleccionado = inicio === 0 && fin === input.value.length;
+
         if (evento.key === "0" && (input.value === "" || todoSeleccionado)) {
+            evento.preventDefault();
+            return;
+        }
+
+        const valorSimulado =
+            input.value.slice(0, inicio) + evento.key + input.value.slice(fin);
+        if (Number(valorSimulado) > MAX_CANTIDAD) {
             evento.preventDefault();
         }
     }
 
-    // Limpia cualquier carácter no numérico o cero a la izquierda (incluso al pegar)
+    // Limpia cualquier carácter no numérico, cero a la izquierda o número mayor a 10,000 (incluso al pegar)
     function limpiarEnteroPositivo(valor) {
-        return String(valor ?? "").replace(/\D/g, "").replace(/^0+/, "");
+        const soloDigitos = String(valor ?? "").replace(/\D/g, "").replace(/^0+/, "");
+        if (!soloDigitos) return "";
+        const numero = Math.min(MAX_CANTIDAD, Number(soloDigitos));
+        return String(numero);
     }
 
     function actualizarContadorVisual(valor) {
-        cantidadSelector = Math.max(0, Math.floor(Number(valor) || 0));
+        cantidadSelector = Math.min(MAX_CANTIDAD, Math.max(0, Math.floor(Number(valor) || 0)));
         inputContador.value = String(cantidadSelector);
     }
 
@@ -181,7 +202,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     btnSumar.addEventListener("click", () => {
-        actualizarContadorVisual(cantidadSelector + 1);
+        if (cantidadSelector < MAX_CANTIDAD) {
+            actualizarContadorVisual(cantidadSelector + 1);
+        }
     });
 
     btnRestar.addEventListener("click", () => {
@@ -205,6 +228,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const existente = carrito.find((item) => item.id === producto.id);
         const cantidadActualEnCarrito = existente ? existente.cantidad : 0;
         const nuevaCantidadTotal = cantidadActualEnCarrito + cantidadSolicitada;
+
+        if (nuevaCantidadTotal > MAX_CANTIDAD) {
+            mostrarAvisoVenta(
+                `La cantidad máxima permitida por producto es ${MAX_CANTIDAD.toLocaleString("es-MX")} unidades`,
+                "error"
+            );
+            return;
+        }
 
         if (nuevaCantidadTotal > producto.cantidad) {
             mostrarAvisoVenta(
@@ -244,6 +275,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (nuevaCantidad <= 0) {
             carrito.splice(indice, 1);
             ocultarAvisoVenta();
+        } else if (nuevaCantidad > MAX_CANTIDAD) {
+            return;
         } else if (nuevaCantidad > item.stockMax) {
             mostrarAvisoVenta(`Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`, "error");
             return;
@@ -335,10 +368,11 @@ document.addEventListener("DOMContentLoaded", () => {
                         data-id="${item.id}"
                         inputmode="numeric"
                         pattern="[0-9]*"
+                        maxlength="5"
                         value="${item.cantidad}"
                         aria-label="Cantidad de ${escaparHTML(item.nombre)}"
                         autocomplete="off"
-                        style="width: 38px; height: 26px; text-align: center; font-weight: 600; font-size: 0.9rem; border: 1px solid #d9b8b2; border-radius: 6px; background: #fff; color: #3a1f1d; padding: 0 2px;"
+                        style="width: 44px; height: 26px; text-align: center; font-weight: 600; font-size: 0.9rem; border: 1px solid #d9b8b2; border-radius: 6px; background: #fff; color: #3a1f1d; padding: 0 2px;"
                     />
                     <button type="button" class="btn-item-mas" data-id="${item.id}" style="width: 26px; height: 26px; border-radius: 6px; border: 1px solid #d9b8b2; background: #fff; cursor: pointer; font-weight: 700;">+</button>
                 </div>
@@ -386,13 +420,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (limpio !== "") {
             let numero = Number(limpio);
-            if (numero > item.stockMax) {
-                numero = item.stockMax;
-                limpio = String(item.stockMax);
-                mostrarAvisoVenta(
-                    `Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`,
-                    "error"
-                );
+            const limitePermitido = Math.min(item.stockMax, MAX_CANTIDAD);
+            if (numero > limitePermitido) {
+                numero = limitePermitido;
+                limpio = String(limitePermitido);
+                if (item.stockMax < MAX_CANTIDAD) {
+                    mostrarAvisoVenta(
+                        `Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`,
+                        "error"
+                    );
+                }
             } else {
                 ocultarAvisoVenta();
             }
@@ -486,12 +523,19 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Límite automático de 20 caracteres en Código de barras (al escribir o pegar)
+    inputCodigo.addEventListener("input", () => {
+        if (inputCodigo.value.length > LIMITE_CODIGO_BARRAS) {
+            inputCodigo.value = inputCodigo.value.slice(0, LIMITE_CODIGO_BARRAS);
+        }
+    });
+
     // Lectura con escáner de código de barras / QR
     inputCodigo.addEventListener("keydown", async (e) => {
         if (e.key !== "Enter") return;
         e.preventDefault();
 
-        const codigoEscaneado = inputCodigo.value.trim();
+        const codigoEscaneado = inputCodigo.value.slice(0, LIMITE_CODIGO_BARRAS).trim();
         if (!codigoEscaneado) return;
 
         inputCodigo.value = "";
@@ -530,8 +574,12 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Búsqueda en tiempo real por nombre
+    // Búsqueda en tiempo real por nombre con límite automático de 60 caracteres
     inputBuscarNombre.addEventListener("input", () => {
+        if (inputBuscarNombre.value.length > LIMITE_BUSCAR_NOMBRE) {
+            inputBuscarNombre.value = inputBuscarNombre.value.slice(0, LIMITE_BUSCAR_NOMBRE);
+        }
+
         clearTimeout(timerBusqueda);
         timerBusqueda = setTimeout(() => {
             cargarProductos(inputBuscarNombre.value.trim());

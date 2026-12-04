@@ -1,12 +1,15 @@
 const db = require('./db/conexion');
 
 const TASA_IVA = 0.16; // El precio de catálogo ya incluye 16% de IVA
+const LIMITE_CODIGO_BARRAS = 20;
+const LIMITE_BUSCAR_NOMBRE = 60;
+const MAX_CANTIDAD_VENTA = 10000;
 
 /**
-- Lista los productos activos para mostrarlos en la rejilla de venta_operador.html.
+ * Lista los productos activos para mostrarlos en la rejilla de venta_operador.html.
  */
 function listarProductosParaVenta(busqueda = '') {
-  const texto = String(busqueda || '').trim();
+  const texto = String(busqueda || '').trim().slice(0, LIMITE_BUSCAR_NOMBRE);
 
   const filas = texto
     ? db
@@ -50,10 +53,10 @@ function listarProductosParaVenta(busqueda = '') {
 }
 
 /**
-- Busca un producto activo por código exacto (ideal para lector de código de barras / QR).
+ * Busca un producto activo por código exacto (ideal para lector de código de barras / QR).
  */
 function buscarProductoPorCodigo(codigo) {
-  const codigoLimpio = String(codigo || '').trim();
+  const codigoLimpio = String(codigo || '').trim().slice(0, LIMITE_CODIGO_BARRAS);
   if (!codigoLimpio) return null;
 
   const fila = db
@@ -84,8 +87,8 @@ function buscarProductoPorCodigo(codigo) {
 }
 
 /**
-- Registra la venta en VENTAS, guarda cada renglón en DETALLE_VENTAS
-- y descuenta el inventario en PRODUCTOS de forma atómica.
+ * Registra la venta en VENTAS, guarda cada renglón en DETALLE_VENTAS
+ * y descuenta el inventario en PRODUCTOS de forma atómica.
  */
 function registrarVenta({ usuarioId, items }) {
   const idOperador = Number(usuarioId);
@@ -97,7 +100,7 @@ function registrarVenta({ usuarioId, items }) {
     return { ok: false, mensaje: 'Agrega al menos un producto a la venta.' };
   }
 
-  // Agrupar por producto_id por si viene repetido
+  // Agrupar por producto_id y validar límite máximo de 10,000 unidades
   const mapaItems = new Map();
   for (const item of items) {
     const prodId = Number(item.productoId);
@@ -105,7 +108,14 @@ function registrarVenta({ usuarioId, items }) {
     if (!Number.isInteger(prodId) || prodId <= 0 || !Number.isInteger(cant) || cant <= 0) {
       return { ok: false, mensaje: 'Cantidad o producto inválido en el carrito.' };
     }
-    mapaItems.set(prodId, (mapaItems.get(prodId) || 0) + cant);
+    const acumulada = (mapaItems.get(prodId) || 0) + cant;
+    if (acumulada > MAX_CANTIDAD_VENTA) {
+      return {
+        ok: false,
+        mensaje: `La cantidad máxima permitida por producto es ${MAX_CANTIDAD_VENTA.toLocaleString('es-MX')} unidades.`
+      };
+    }
+    mapaItems.set(prodId, acumulada);
   }
 
   const ejecutarTransaccion = db.transaction(() => {
@@ -207,4 +217,4 @@ function registrarVenta({ usuarioId, items }) {
   }
 }
 
-module.exports = { listarProductosParaVenta, buscarProductoPorCodigo, registrarVenta};
+module.exports = { listarProductosParaVenta, buscarProductoPorCodigo, registrarVenta };
