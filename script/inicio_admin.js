@@ -7,7 +7,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyMovimientos = document.getElementById("cuerpo_movimientos");
     const tbodyInvBajo = document.getElementById("cuerpo_inv_bajo");
 
-    // Helper para crear el pie de tabla igual que en Reportes ("Mostrando X–Y de Z" + botones ‹ 1 2 3 ›)
     function crearPiePaginacion(tbody, idNav, ariaLabel) {
         const contenedorTabla = tbody
             ? (tbody.closest(".tabla_scroll") || tbody.closest("table"))
@@ -270,7 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
             tbodyMovimientos.innerHTML = `
                 <tr>
                     <td colspan="6" style="text-align: center; padding: 1.25rem;">
-                        Aún no hay movimientos registrados en la base de datos.
+                        No hay movimientos registrados el día de hoy.
                     </td>
                 </tr>
             `;
