@@ -96,7 +96,7 @@ function listarVentas(filtros = {}) {
   const pagina = Math.min(paginaSolicitada, totalPaginas);
   const offset = (pagina - 1) * POR_PAGINA_VENTAS;
 
-  // Filas paginadas de ventas con conteo de artículos y estado respecto a devoluciones
+  // Filas paginadas de ventas con conteo de artículos, monto final ganado y estado respecto a devoluciones
   const filas = db
     .prepare(
       `SELECT
@@ -117,6 +117,8 @@ function listarVentas(filtros = {}) {
   const ventas = filas.map((fila) => {
     const totalVenta = Number(fila.total || 0);
     const totalDevuelto = Number(fila.total_devuelto || 0);
+    const montoFinal = Number(Math.max(0, totalVenta - totalDevuelto).toFixed(2));
+
     let estado = 'Completada';
     if (totalDevuelto > 0 && totalDevuelto >= totalVenta) {
       estado = 'Devuelta';
@@ -130,6 +132,8 @@ function listarVentas(filtros = {}) {
       cajero: fila.cajero,
       articulos: Number(fila.articulos || 0),
       total: totalVenta,
+      total_devuelto: totalDevuelto,
+      monto_final: montoFinal,
       estado
     };
   });
@@ -209,6 +213,8 @@ function obtenerDetalleVenta(folioInput) {
 
   const totalVenta = Number(venta.total || 0);
   const totalDevuelto = Number(venta.total_devuelto || 0);
+  const montoFinal = Number(Math.max(0, totalVenta - totalDevuelto).toFixed(2));
+
   let estado = 'Completada';
   if (totalDevuelto > 0 && totalDevuelto >= totalVenta) {
     estado = 'Devuelta';
@@ -228,6 +234,7 @@ function obtenerDetalleVenta(folioInput) {
       iva: Number(venta.iva || 0),
       total: totalVenta,
       total_devuelto: totalDevuelto,
+      monto_final: montoFinal,
       estado,
       unidades: items.reduce((acc, it) => acc + it.cantidad, 0),
       items

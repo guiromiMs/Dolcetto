@@ -19,19 +19,19 @@
         <input type="checkbox" id="chk_menu" class="chk_menu solo_lector" aria-label="Abrir o cerrar el menú">
         <label for="chk_menu" class="btn_menu" aria-hidden="true"><span></span><span></span><span></span></label>
         <div class="panel_menu">
-        <nav class="menu" aria-label="Navegacion principal">
-            <a class="menu_opcion" href="inicio_admin.html">Inicio</a>
-            <a class="menu_opcion menu_activa" href="historial_ventas.html" aria-current="page">Venta</a>
-            <a class="menu_opcion" href="devolucion.html">Devolución</a>
-            <a class="menu_opcion" href="compra.html">Compra</a>
-            <a class="menu_opcion" href="productos.html">Productos</a>
-            <a class="menu_opcion" href="reporte_ventas.html">Reportes</a>
-            <a class="menu_opcion" href="usuario.html">Usuarios</a>
-        </nav>
-        <div class="cuenta">
-            <span class="chip_usuario">admin · Administrador</span>
-            <a class="boton_sec" href="#">Cerrar sesión</a>
-        </div>
+            <nav class="menu" aria-label="Navegacion principal">
+                <a class="menu_opcion" href="inicio_admin.html">Inicio</a>
+                <a class="menu_opcion menu_activa" href="historial_ventas.html" aria-current="page">Venta</a>
+                <a class="menu_opcion" href="devolucion.html">Devolución</a>
+                <a class="menu_opcion" href="compra.html">Compra</a>
+                <a class="menu_opcion" href="productos.html">Productos</a>
+                <a class="menu_opcion" href="reporte_ventas.html">Reportes</a>
+                <a class="menu_opcion" href="usuario.html">Usuarios</a>
+            </nav>
+            <div class="cuenta">
+                <span class="chip_usuario">admin · Administrador</span>
+                <a class="boton_sec" href="#">Cerrar sesión</a>
+            </div>
         </div>
     </header>
 
@@ -85,6 +85,7 @@
                         </div>
                     </div>
                 </div>
+
                 <div class="botones_filtro">
                     <button type="reset" id="btn_limpiar" class="boton_sec">Limpiar filtros</button>
                     <button type="submit" id="btn_aplicar" class="boton_prin">Aplicar</button>
@@ -126,7 +127,7 @@
                             <th class="col_cajero" scope="col">Cajero</th>
                             <th class="col_articulos" scope="col">Artículos</th>
                             <th class="col_total al_derecha" scope="col">Total</th>
-                            <th class="col_monto_final" scope="col">Monto final</th>
+                            <th class="col_monto_final al_derecha" scope="col">Monto final</th>
                             <th class="col_estado" scope="col">Estado</th>
                             <th class="col_acciones" scope="col">Acciones</th>
                         </tr>
@@ -143,42 +144,43 @@
             </nav>
         </section>
     </main>
+
     <footer class="pie_pagina">
-  <div class="pie_contenido">
-    <div class="pie_marca">
-      <img class="pie_logo" src="imagenes/logo-dolcetto-md.svg" alt="Dolcetto">
-      <p class="pie_texto">
-        Dolcetto es un punto de venta para dulcerías: registra ventas, compras y devoluciones, controla el inventario y genera reportes.
-      </p>
-    </div>
+        <div class="pie_contenido">
+            <div class="pie_marca">
+                <img class="pie_logo" src="imagenes/logo-dolcetto-md.svg" alt="Dolcetto">
+                <p class="pie_texto">
+                    Dolcetto es un punto de venta para dulcerías: registra ventas, compras y devoluciones, controla el inventario y genera reportes.
+                </p>
+            </div>
 
-    <nav class="pie_nav" aria-label="Navegación del pie de página">
-      <h3 class="pie_subtitulo">Seguir navegando</h3>
-      <ul class="pie_lista">
-        <li><a href="inicio_admin.html">Inicio</a></li>
-        <li><a href="historial_ventas.html">Venta</a></li>
-        <li><a href="devolucion.html">Devolución</a></li>
-        <li><a href="compra.html">Compra</a></li>
-        <li><a href="productos.html">Productos</a></li>
-        <li><a href="reporte_ventas.html">Reportes</a></li>
-        <li><a href="usuario.html">Usuarios</a></li>
-      </ul>
-    </nav>
+            <nav class="pie_nav" aria-label="Navegación del pie de página">
+                <h3 class="pie_subtitulo">Seguir navegando</h3>
+                <ul class="pie_lista">
+                    <li><a href="inicio_admin.html">Inicio</a></li>
+                    <li><a href="historial_ventas.html">Venta</a></li>
+                    <li><a href="devolucion.html">Devolución</a></li>
+                    <li><a href="compra.html">Compra</a></li>
+                    <li><a href="productos.html">Productos</a></li>
+                    <li><a href="reporte_ventas.html">Reportes</a></li>
+                    <li><a href="usuario.html">Usuarios</a></li>
+                </ul>
+            </nav>
 
-    <div class="pie_extra">
-      <h3 class="pie_subtitulo">Contacto</h3>
-      <ul class="pie_lista">
-        <li>
-          <a href="mailto:2025030470@upsin.edu.mx">Correo electrónico</a>
-        </li>
-        <li>
-          <a href="tel:+526693278764">Teléfono</a>
-        </li>
-      </ul>
-    </div>
-  </div>
+            <div class="pie_extra">
+                <h3 class="pie_subtitulo">Contacto</h3>
+                <ul class="pie_lista">
+                    <li>
+                        <a href="mailto:2025030470@upsin.edu.mx">Correo electrónico</a>
+                    </li>
+                    <li>
+                        <a href="tel:+526693278764">Teléfono</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
 
-  <p class="pie_derechos">© 2026 Dolcetto. Todos los derechos reservados.</p>
-</footer>
+        <p class="pie_derechos">© 2026 Dolcetto. Todos los derechos reservados.</p>
+    </footer>
 </body>
 </html>

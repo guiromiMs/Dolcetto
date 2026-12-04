@@ -17,7 +17,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = document.getElementById("cuerpo_ventas");
     const navPaginacion = document.getElementById("paginacion");
 
-    
     let spanConteoPaginacion = document.querySelector(".pie_tabla > span");
     if (!spanConteoPaginacion && navPaginacion && navPaginacion.parentNode) {
         const pieTabla = document.createElement("div");
@@ -338,7 +337,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!ventas || ventas.length === 0) {
             tbodyVentas.innerHTML = `
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 1.5rem;">
+                    <td colspan="8" style="text-align: center; padding: 1.5rem;">
                         No se encontraron ventas con los filtros seleccionados
                     </td>
                 </tr>
@@ -351,12 +350,21 @@ document.addEventListener("DOMContentLoaded", () => {
             const folioTexto = formatearFolio(venta.folio);
             const claseEstado = obtenerClaseEstado(venta.estado);
 
+            const totalVenta = Number(venta.total || 0);
+            const totalDevuelto = Number(venta.total_devuelto || 0);
+            const montoFinal = Number(
+                venta.monto_final !== undefined
+                    ? venta.monto_final
+                    : Math.max(0, totalVenta - totalDevuelto)
+            );
+
             tr.innerHTML = `
                 <td class="col_folio">${folioTexto}</td>
                 <td class="col_fecha">${venta.fecha_hora}</td>
                 <td class="col_cajero">${venta.cajero}</td>
                 <td class="col_articulos">${venta.articulos}</td>
-                <td class="col_total al_derecha">$${formatoMoneda.format(Number(venta.total || 0))}</td>
+                <td class="col_total al_derecha">$${formatoMoneda.format(totalVenta)}</td>
+                <td class="col_monto_final al_derecha"><strong>$${formatoMoneda.format(montoFinal)}</strong></td>
                 <td class="col_estado"><span class="chip ${claseEstado}">${venta.estado}</span></td>
                 <td class="col_acciones">
                     <a class="enlace_accion btn_ver_detalle" href="#" data-folio="${venta.folio}">Ver detalle</a>
@@ -486,7 +494,7 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error("Error al consultar historial de ventas:", error);
             tbodyVentas.innerHTML = `
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 1.5rem; color: #b42318;">
+                    <td colspan="8" style="text-align: center; padding: 1.5rem; color: #b42318;">
                         No se pudo cargar el historial de ventas desde la base de datos
                     </td>
                 </tr>
@@ -690,11 +698,19 @@ document.addEventListener("DOMContentLoaded", () => {
             </tr>
         `).join("");
 
-        const filaDevuelto = Number(venta.total_devuelto || 0) > 0
+        const totalVenta = Number(venta.total || 0);
+        const totalDevuelto = Number(venta.total_devuelto || 0);
+        const montoFinal = Number(
+            venta.monto_final !== undefined
+                ? venta.monto_final
+                : Math.max(0, totalVenta - totalDevuelto)
+        );
+
+        const filaDevuelto = totalDevuelto > 0
             ? `
                 <div class="modal-venta-fila-resumen" style="color: #b42318;">
                     <span>Monto devuelto</span>
-                    <strong>−$${formatoMoneda.format(Number(venta.total_devuelto))}</strong>
+                    <strong>−$${formatoMoneda.format(totalDevuelto)}</strong>
                 </div>
             `
             : "";
@@ -764,10 +780,14 @@ document.addEventListener("DOMContentLoaded", () => {
                             <span>IVA (16%)</span>
                             <strong>$${formatoMoneda.format(Number(venta.iva || 0))}</strong>
                         </div>
+                        <div class="modal-venta-fila-resumen">
+                            <span>Total cobrado</span>
+                            <strong>$${formatoMoneda.format(totalVenta)}</strong>
+                        </div>
                         ${filaDevuelto}
                         <div class="modal-venta-total">
-                            <span>Total cobrado</span>
-                            <strong>$${formatoMoneda.format(Number(venta.total || 0))}</strong>
+                            <span>Monto final</span>
+                            <strong>$${formatoMoneda.format(montoFinal)}</strong>
                         </div>
                     </div>
 
@@ -862,23 +882,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    async function inicializarHistorialVentas() {
-        await cargarCajeros();
-
-        const paramsUrl = new URLSearchParams(window.location.search);
-        const folioUrl = paramsUrl.get("folio");
-        if (folioUrl) {
+    // Inicialización: aplica ?folio= de la URL si viene desde inicio_admin.html
+    const paramsUrl = new URLSearchParams(window.location.search);
+    const folioUrl = paramsUrl.get("folio");
+    if (folioUrl) {
+        const normalizado = normalizarFolioVenta(folioUrl).texto;
+        if (normalizado) {
             chkFolio.checked = true;
-            inputFolio.value = normalizarFolioVenta(folioUrl).texto;
+            inputFolio.value = normalizado;
         }
-
-        await consultarVentas(1);
     }
 
-    inicializarHistorialVentas();
-
-    window.addEventListener("focus", async () => {
-        await cargarCajeros();
-        await consultarVentas(paginaActual);
-    });
+    cargarCajeros();
+    consultarVentas(1);
 });
