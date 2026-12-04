@@ -11,6 +11,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const MAX_DIGITOS_FOLIO = 9;
     const LIMITE_POR_PAGINA = 5;
+    const MIN_MOTIVO_OTRO = 3;
+    const MAX_MOTIVO_OTRO = 100;
+    const REGEX_MOTIVO_INVALIDO = /[^a-zA-Z0-9áéíóúÁÉÍÓÚüÜñÑ\s.,;:()\-_/%&!¡?¿"']/g;
 
     // Crea el pie de tabla con "Mostrando X–Y de Z" a la izquierda y los botones a la derecha
     const pieTablaVentas = document.createElement("div");
@@ -93,14 +96,14 @@ document.addEventListener("DOMContentLoaded", () => {
                             <th class="col_cantidad" scope="col">Disponible</th>
                             <th class="col_cantidad" scope="col">Cantidad a devolver</th>
                             <th class="col_total al_derecha" scope="col">Importe ajustado</th>
-                            <th class="col_motivo" scope="col">Motivo</th>
+                            <th class="col_motivo" scope="col" style="min-width: 195px;">Motivo</th>
                         </tr>
                     </thead>
                     <tbody id="cuerpo_devolucion_op"></tbody>
                 </table>
             </div>
             <p class="nota nota_tabla">La cantidad a devolver no puede superar lo disponible.</p>
-            <p class="msj_error oculto" id="msj_error_dev" role="alert"></p>
+            <div id="msj_error_dev" role="alert" style="display: none; margin: 0.75rem 0;"></div>
             <div class="barra_total barra_pad">
                 <div class="resumen_devolucion">
                     <p>Unidades a devolver <strong id="unidades_dev_op">0</strong></p>
@@ -120,13 +123,12 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
     main.appendChild(contenedorPaso2);
 
-    // Banner de alertas en Paso 1: ubicado en la tarjeta superior "Buscar venta", debajo del campo Folio de venta
-    const bannerPaso1 = document.createElement("p");
+    // Banner de alertas en Paso 1: mismo diseño de tarjeta e ícono que Historial de ventas
+    const bannerPaso1 = document.createElement("div");
     bannerPaso1.id = "msj_paso1_dev";
-    bannerPaso1.className = "msj_error oculto";
     bannerPaso1.setAttribute("role", "alert");
-    bannerPaso1.style.marginTop = "0.75rem";
-    bannerPaso1.style.marginBottom = "0";
+    bannerPaso1.style.display = "none";
+    bannerPaso1.style.marginTop = "1rem";
     seccionesPaso1[0].appendChild(bannerPaso1);
 
     const elFolioVenta = document.getElementById("dev-folio-venta");
@@ -160,27 +162,47 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function mostrarMensajeEnPantalla(elemento, texto, tipo = "error") {
-        elemento.textContent = texto;
-        elemento.classList.remove("oculto");
-        if (tipo === "ok") {
-            elemento.style.color = "#067647";
-            elemento.style.backgroundColor = "#ecfdf3";
-            elemento.style.border = "1px solid #abefc6";
-            elemento.style.padding = "0.65rem 1rem";
-            elemento.style.borderRadius = "10px";
-        } else {
-            elemento.style.color = "#b42318";
-            elemento.style.backgroundColor = "#fef3f2";
-            elemento.style.border = "1px solid #fecdca";
-            elemento.style.padding = "0.65rem 1rem";
-            elemento.style.borderRadius = "10px";
-        }
+        const mensajeLimpio = String(texto ?? "").replace(/\.+$/, "");
+        const esOk = tipo === "ok";
+
+        const colorTexto = esOk ? "#067647" : "#861427";
+        const colorFondo = esOk ? "#ecfdf3" : "#fdf2f2";
+        const colorBorde = esOk ? "#abefc6" : "#f5c2c7";
+        const icono = esOk ? "✓" : "!";
+
+        elemento.style.display = "flex";
+        elemento.style.alignItems = "center";
+        elemento.style.gap = "0.65rem";
+        elemento.style.padding = "0.75rem 1rem";
+        elemento.style.borderRadius = "12px";
+        elemento.style.background = colorFondo;
+        elemento.style.border = `1px solid ${colorBorde}`;
+        elemento.style.color = colorTexto;
+        elemento.style.fontSize = "0.92rem";
+        elemento.style.fontWeight = "500";
+
+        elemento.innerHTML = `
+            <span style="
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: ${colorTexto};
+                color: #fff;
+                font-weight: 700;
+                font-size: 0.8rem;
+                flex-shrink: 0;
+            ">${icono}</span>
+            <span>${escaparHTML(mensajeLimpio)}</span>
+        `;
         elemento.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function ocultarMensaje(elemento) {
-        elemento.textContent = "";
-        elemento.classList.add("oculto");
+        elemento.style.display = "none";
+        elemento.innerHTML = "";
     }
 
     function obtenerUsuarioSesion() {
@@ -476,8 +498,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                 </td>
                 <td class="col_total al_derecha importe-ajustado-fila" data-idx="${idx}">$${formatoMoneda.format(importeFila)}</td>
-                <td class="col_motivo">
-                    <select class="campo_texto sel-motivo-dev" data-idx="${idx}" ${sinDisponibles ? "disabled" : ""}>
+                <td class="col_motivo" style="min-width: 195px;">
+                    <select class="campo_texto sel-motivo-dev" data-idx="${idx}" style="width: 100%;" ${sinDisponibles ? "disabled" : ""}>
                         <option value="producto_danado" ${item.motivo === "producto_danado" ? "selected" : ""}>Producto dañado</option>
                         <option value="error_cobro" ${item.motivo === "error_cobro" ? "selected" : ""}>Error de cobro</option>
                         <option value="producto_equivocado" ${item.motivo === "producto_equivocado" ? "selected" : ""}>Producto equivocado</option>
@@ -488,9 +510,9 @@ document.addEventListener("DOMContentLoaded", () => {
                         data-idx="${idx}"
                         type="text"
                         placeholder="Escribe el motivo"
-                        maxlength="120"
+                        maxlength="${MAX_MOTIVO_OTRO}"
                         value="${escaparHTML(item.motivoOtro)}"
-                        style="display: ${item.motivo === "otro" ? "block" : "none"}; margin-top: 0.4rem;"
+                        style="display: ${item.motivo === "otro" ? "block" : "none"}; width: 100%; margin-top: 0.4rem;"
                         ${sinDisponibles ? "disabled" : ""}
                     />
                 </td>
@@ -651,8 +673,51 @@ document.addEventListener("DOMContentLoaded", () => {
 
     tbodyDetalle.addEventListener("keydown", (e) => {
         const inpCant = e.target.closest(".inp-cant-dev");
-        if (!inpCant) return;
-        bloquearTeclasNoEnteras(e, inpCant);
+        if (inpCant) {
+            bloquearTeclasNoEnteras(e, inpCant);
+            return;
+        }
+
+        const inpOtro = e.target.closest(".inp-motivo-otro");
+        if (!inpOtro) return;
+
+        const teclasPermitidas = [
+            "Backspace",
+            "Delete",
+            "Tab",
+            "Escape",
+            "Enter",
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            "Home",
+            "End"
+        ];
+        if (e.ctrlKey || e.metaKey || e.altKey || teclasPermitidas.includes(e.key)) return;
+
+        REGEX_MOTIVO_INVALIDO.lastIndex = 0;
+        if (e.key.length === 1 && REGEX_MOTIVO_INVALIDO.test(e.key)) {
+            REGEX_MOTIVO_INVALIDO.lastIndex = 0;
+            e.preventDefault();
+            mostrarMensajeEnPantalla(
+                msjErrorDev,
+                "El motivo no admite símbolos especiales",
+                "error"
+            );
+            return;
+        }
+        REGEX_MOTIVO_INVALIDO.lastIndex = 0;
+
+        const haySeleccion = inpOtro.selectionStart !== inpOtro.selectionEnd;
+        if (e.key.length === 1 && !haySeleccion && inpOtro.value.length >= MAX_MOTIVO_OTRO) {
+            e.preventDefault();
+            mostrarMensajeEnPantalla(
+                msjErrorDev,
+                `El motivo no puede tener más de ${MAX_MOTIVO_OTRO} caracteres`,
+                "error"
+            );
+        }
     });
 
     tbodyDetalle.addEventListener("focusout", (e) => {
@@ -728,12 +793,33 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!inp) return;
         const idx = Number(inp.dataset.idx);
         const item = renglonesDevolucion[idx];
-        if (item) {
+        if (!item) return;
+
+        const sinSimbolos = inp.value.replace(REGEX_MOTIVO_INVALIDO, "");
+        if (sinSimbolos !== inp.value) {
+            inp.value = sinSimbolos.slice(0, MAX_MOTIVO_OTRO);
             item.motivoOtro = inp.value;
-            if (inp.value.trim() !== "") {
-                ocultarMensaje(msjErrorDev);
-            }
+            mostrarMensajeEnPantalla(
+                msjErrorDev,
+                "El motivo no admite símbolos especiales",
+                "error"
+            );
+            return;
         }
+
+        if (inp.value.length > MAX_MOTIVO_OTRO) {
+            inp.value = inp.value.slice(0, MAX_MOTIVO_OTRO);
+            item.motivoOtro = inp.value;
+            mostrarMensajeEnPantalla(
+                msjErrorDev,
+                `El motivo no puede tener más de ${MAX_MOTIVO_OTRO} caracteres`,
+                "error"
+            );
+            return;
+        }
+
+        item.motivoOtro = inp.value;
+        ocultarMensaje(msjErrorDev);
     });
 
     btnCancelarDev.addEventListener("click", () => {
@@ -747,11 +833,59 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!usuarioSesion || !usuarioSesion.id) {
             mostrarMensajeEnPantalla(
                 msjErrorDev,
-                "No se detectó la sesión del operador. Inicia sesión nuevamente",
+                "No se detectó la sesión del operador, inicia sesión nuevamente",
                 "error"
             );
             setTimeout(() => window.location.replace("index.html"), 1200);
             return;
+        }
+
+        for (let i = 0; i < renglonesDevolucion.length; i++) {
+            const r = renglonesDevolucion[i];
+            if (r.cantidadDevolver > 0 && r.motivo === "otro") {
+                const motivoLimpio = r.motivoOtro.trim();
+                const inputOtro = tbodyDetalle.querySelector(`.inp-motivo-otro[data-idx="${i}"]`);
+
+                if (!motivoLimpio) {
+                    mostrarMensajeEnPantalla(
+                        msjErrorDev,
+                        `Escribe el motivo específico en el campo de texto para "${r.nombre}"`,
+                        "error"
+                    );
+                    if (inputOtro) inputOtro.focus();
+                    return;
+                }
+
+                if (motivoLimpio.length < MIN_MOTIVO_OTRO) {
+                    mostrarMensajeEnPantalla(
+                        msjErrorDev,
+                        `El motivo para "${r.nombre}" debe tener al menos ${MIN_MOTIVO_OTRO} caracteres`,
+                        "error"
+                    );
+                    if (inputOtro) inputOtro.focus();
+                    return;
+                }
+
+                if (motivoLimpio.length > MAX_MOTIVO_OTRO) {
+                    mostrarMensajeEnPantalla(
+                        msjErrorDev,
+                        `El motivo para "${r.nombre}" no puede tener más de ${MAX_MOTIVO_OTRO} caracteres`,
+                        "error"
+                    );
+                    if (inputOtro) inputOtro.focus();
+                    return;
+                }
+
+                if (!/[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ]/.test(motivoLimpio)) {
+                    mostrarMensajeEnPantalla(
+                        msjErrorDev,
+                        `El motivo para "${r.nombre}" debe incluir al menos una letra`,
+                        "error"
+                    );
+                    if (inputOtro) inputOtro.focus();
+                    return;
+                }
+            }
         }
 
         const itemsAEnviar = renglonesDevolucion
@@ -761,7 +895,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 nombre: r.nombre,
                 cantidad: r.cantidadDevolver,
                 motivo: r.motivo,
-                motivoOtro: r.motivoOtro
+                motivoOtro: r.motivo === "otro" ? r.motivoOtro.trim() : ""
             }));
 
         if (itemsAEnviar.length === 0) {
@@ -771,20 +905,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 "error"
             );
             return;
-        }
-
-        for (let i = 0; i < renglonesDevolucion.length; i++) {
-            const r = renglonesDevolucion[i];
-            if (r.cantidadDevolver > 0 && r.motivo === "otro" && !r.motivoOtro.trim()) {
-                mostrarMensajeEnPantalla(
-                    msjErrorDev,
-                    `Escribe el motivo específico en el campo de texto para "${r.nombre}"`,
-                    "error"
-                );
-                const inputOtro = tbodyDetalle.querySelector(`.inp-motivo-otro[data-idx="${i}"]`);
-                if (inputOtro) inputOtro.focus();
-                return;
-            }
         }
 
         try {

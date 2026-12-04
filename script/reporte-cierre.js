@@ -51,6 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function mostrarErrorReporte(texto) {
+    const mensajeLimpio = String(texto ?? '').replace(/\.+$/, '');
     alertaFiltro.innerHTML = `
       <span style="
         display: inline-flex;
@@ -65,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
         font-size: 0.8rem;
         flex-shrink: 0;
       ">!</span>
-      <span>${escaparHTML(texto)}</span>
+      <span>${escaparHTML(mensajeLimpio)}</span>
     `;
     alertaFiltro.style.display = 'flex';
   }
@@ -107,13 +108,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const fechaSeleccionada = inpFecha?.value || '';
 
     if (!fechaSeleccionada) {
-      mostrarErrorReporte('Seleccione una fecha para consultar el cierre de caja.');
+      mostrarErrorReporte('Seleccione una fecha para consultar el cierre de caja');
       inpFecha?.focus();
       return false;
     }
 
     if (fechaSeleccionada > hoy) {
-      mostrarErrorReporte('No se puede seleccionar una fecha futura para el cierre de caja.');
+      mostrarErrorReporte('No se puede seleccionar una fecha futura para el cierre de caja');
       inpFecha?.focus();
       return false;
     }
@@ -129,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     inpFecha.addEventListener('change', () => {
       const limiteHoy = actualizarLimiteFecha();
       if (inpFecha.value && inpFecha.value > limiteHoy) {
-        mostrarErrorReporte('No se puede seleccionar una fecha futura para el cierre de caja.');
+        mostrarErrorReporte('No se puede seleccionar una fecha futura para el cierre de caja');
       } else {
         ocultarErrorReporte();
       }
@@ -209,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <tr>
           <td class="col_usuario">${escaparHTML(u.usuario)}</td>
           <td class="col_cantidad al_derecha">${fmtEntero(u.tickets)}</td>
-          <td class="col_tickets_dev al_derecha">0</td>
+          <td class="col_tickets_dev al_derecha">${fmtEntero(u.num_devs || 0)}</td>
           <td class="col_total al_derecha">$${fmtMoneda(u.ventas)}</td>
           <td class="col_total al_derecha imp_rojo">−$${fmtMoneda(u.devoluciones)}</td>
           <td class="col_total al_derecha ${u.total_neto < 0 ? 'imp_rojo' : ''}">
@@ -272,16 +273,15 @@ document.addEventListener('DOMContentLoaded', () => {
         notaDev.textContent = `${fmtEntero(data.resumen.num_devs)} devoluciones registradas`;
       }
       if (elNeto) {
+        const neto = Number(data.resumen.total_neto || 0);
         const pNeto = elNeto.closest('.dato_grande');
         if (pNeto) {
-          pNeto.classList.toggle('imp_rojo', data.resumen.total_neto < 0);
-          pNeto.innerHTML =
-            data.resumen.total_neto < 0
-              ? `−$<span id="cierre_neto">${fmtMoneda(Math.abs(data.resumen.total_neto))}</span>`
-              : `$<span id="cierre_neto">${fmtMoneda(data.resumen.total_neto)}</span>`;
-        } else {
-          elNeto.textContent = fmtMoneda(data.resumen.total_neto);
+          pNeto.classList.toggle('imp_rojo', neto < 0);
+          if (pNeto.firstChild && pNeto.firstChild.nodeType === Node.TEXT_NODE) {
+            pNeto.firstChild.nodeValue = neto < 0 ? '−$' : '$';
+          }
         }
+        elNeto.textContent = fmtMoneda(Math.abs(neto));
       }
 
       actualizarEncabezados(data);

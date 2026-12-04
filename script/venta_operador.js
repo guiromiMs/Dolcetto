@@ -23,6 +23,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const LIMITE_CODIGO_BARRAS = 20;
     const LIMITE_BUSCAR_NOMBRE = 60;
     const MAX_CANTIDAD = 10000;
+    const REGEX_CODIGO_INVALIDO = /[^\p{L}\p{N}]+/gu;
+    const REGEX_NOMBRE_INVALIDO = /[^a-zA-Z0-9áéíóúÁÉÍÓÚüÜñÑ\s().&'"-]/g;
 
     // Límites nativos en los campos de entrada
     inputCodigo.maxLength = LIMITE_CODIGO_BARRAS;
@@ -39,6 +41,33 @@ document.addEventListener("DOMContentLoaded", () => {
     inputContador.style.color = "inherit";
     inputContador.style.outline = "none";
     inputContador.style.padding = "0";
+
+    // Alerta visual debajo de los campos Código de barras, Buscar por nombre y Cantidad
+    const alertaFiltros = document.createElement("div");
+    alertaFiltros.id = "alerta_filtros_operador";
+    alertaFiltros.setAttribute("role", "alert");
+    alertaFiltros.style.cssText = `
+        display: none;
+        align-items: center;
+        gap: 0.6rem;
+        margin-top: 0.75rem;
+        margin-bottom: 0.25rem;
+        padding: 0.65rem 0.9rem;
+        border-radius: 12px;
+        background: #fdf2f2;
+        border: 1px solid #f5c2c7;
+        color: #861427;
+        font-size: 0.88rem;
+        font-weight: 500;
+    `;
+
+    let filaFiltros = inputBuscarNombre.parentElement;
+    while (filaFiltros && !filaFiltros.contains(inputCodigo)) {
+        filaFiltros = filaFiltros.parentElement;
+    }
+    if (filaFiltros) {
+        filaFiltros.insertAdjacentElement("afterend", alertaFiltros);
+    }
 
     // Banner de mensajes integrado dentro de "Venta actual"
     const bannerVenta = document.createElement("p");
@@ -68,6 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let cantidadSelector = 0;
     let timerBusqueda = null;
     let timerBanner = null;
+    let timerAlertaFiltros = null;
 
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
         minimumFractionDigits: 2,
@@ -84,22 +114,40 @@ document.addEventListener("DOMContentLoaded", () => {
         }[caracter]));
     }
 
-    function limpiarCodigoSinSignos(valor) {
-        return String(valor ?? "")
-            .replace(/[^A-Za-z0-9]/g, "")
-            .slice(0, LIMITE_CODIGO_BARRAS);
+    function mostrarAlertaFiltros(texto) {
+        clearTimeout(timerAlertaFiltros);
+        const mensajeLimpio = String(texto ?? "").replace(/\.+$/, "");
+        alertaFiltros.innerHTML = `
+            <span style="
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 20px;
+                height: 20px;
+                border-radius: 50%;
+                background: #861427;
+                color: #fff;
+                font-weight: 700;
+                font-size: 0.78rem;
+                flex-shrink: 0;
+            ">!</span>
+            <span>${escaparHTML(mensajeLimpio)}</span>
+        `;
+        alertaFiltros.style.display = "flex";
+        timerAlertaFiltros = setTimeout(() => {
+            ocultarAlertaFiltros();
+        }, 4500);
     }
 
-    // Permite letras, números, espacios, apóstrofe (') y paréntesis ()
-    function limpiarNombrePermitido(valor) {
-        return String(valor ?? "")
-            .replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9\s'()]/g, "")
-            .slice(0, LIMITE_BUSCAR_NOMBRE);
+    function ocultarAlertaFiltros() {
+        clearTimeout(timerAlertaFiltros);
+        alertaFiltros.style.display = "none";
+        alertaFiltros.innerHTML = "";
     }
 
     function mostrarAvisoVenta(texto, tipo = "error") {
         clearTimeout(timerBanner);
-        bannerVenta.textContent = texto;
+        bannerVenta.textContent = String(texto ?? "").replace(/\.+$/, "");
         bannerVenta.style.display = "block";
 
         if (tipo === "ok") {
@@ -132,8 +180,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Bloquea teclas no numéricas, cero inicial y cualquier dígito que exceda 10,000
-    function bloquearTeclasNoEnteras(evento, input) {
+    // Bloquea teclas no numéricas, cero inicial y cualquier dígito que exceda 10,000 con mensaje
+    function bloquearTeclasNoEnteras(evento, input, onError) {
         const teclasPermitidas = [
             "Backspace",
             "Delete",
@@ -159,29 +207,60 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!/^\d$/.test(evento.key)) {
             evento.preventDefault();
-            return;
-        }
-
-        const todoSeleccionado =
-            input.selectionStart === 0 && input.selectionEnd === input.value.length;
-        if (evento.key === "0" && (input.value === "" || todoSeleccionado)) {
-            evento.preventDefault();
+            onError?.("La cantidad solo acepta números enteros positivos");
             return;
         }
 
         const inicio = input.selectionStart ?? input.value.length;
         const fin = input.selectionEnd ?? input.value.length;
-        const nuevoTexto =
-            input.value.slice(0, inicio) + evento.key + input.value.slice(fin);
-        if (Number(nuevoTexto) > MAX_CANTIDAD) {
+        const todoSeleccionado = inicio === 0 && fin === input.value.length;
+
+        if (evento.key === "0" && (input.value === "" || todoSeleccionado)) {
             evento.preventDefault();
+            onError?.("La cantidad debe ser un número entero mayor a 0");
+            return;
+        }
+
+        const valorSimulado =
+            input.value.slice(0, inicio) + evento.key + input.value.slice(fin);
+        if (Number(valorSimulado) > MAX_CANTIDAD) {
+            evento.preventDefault();
+            onError?.(`La cantidad máxima permitida es ${MAX_CANTIDAD.toLocaleString("es-MX")} unidades`);
         }
     }
 
+    // Limpia caracteres no numéricos, ceros iniciales o números mayores a 10,000 (incluso al pegar)
     function limpiarEnteroPositivo(valor) {
-        const soloDigitos = String(valor ?? "").replace(/\D/g, "").replace(/^0+/, "");
-        if (!soloDigitos) return "";
-        return String(Math.min(MAX_CANTIDAD, Number(soloDigitos)));
+        const raw = String(valor ?? "");
+        const tuvoNoDigitos = /\D/.test(raw);
+        const sinNoDigitos = raw.replace(/\D/g, "");
+        const tuvoCeroInicial = /^0+/.test(sinNoDigitos);
+        const soloDigitos = sinNoDigitos.replace(/^0+/, "");
+
+        if (!soloDigitos) {
+            let error = "";
+            if (tuvoCeroInicial) {
+                error = "La cantidad debe ser un número entero mayor a 0";
+            } else if (tuvoNoDigitos) {
+                error = "La cantidad solo acepta números enteros positivos";
+            }
+            return { texto: "", error };
+        }
+
+        const numeroBruto = Number(soloDigitos);
+        const excedioMaximo = numeroBruto > MAX_CANTIDAD;
+        const numero = Math.min(MAX_CANTIDAD, numeroBruto);
+
+        let error = "";
+        if (excedioMaximo) {
+            error = `La cantidad máxima permitida es ${MAX_CANTIDAD.toLocaleString("es-MX")} unidades`;
+        } else if (tuvoNoDigitos) {
+            error = "La cantidad solo acepta números enteros positivos";
+        } else if (tuvoCeroInicial) {
+            error = "La cantidad no puede iniciar con 0";
+        }
+
+        return { texto: String(numero), error };
     }
 
     function actualizarContadorVisual(valor) {
@@ -198,29 +277,41 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     inputContador.addEventListener("keydown", (e) => {
-        bloquearTeclasNoEnteras(e, inputContador);
+        bloquearTeclasNoEnteras(e, inputContador, mostrarAlertaFiltros);
     });
 
     inputContador.addEventListener("input", () => {
-        const limpio = limpiarEnteroPositivo(inputContador.value);
-        inputContador.value = limpio;
-        cantidadSelector = limpio ? Number(limpio) : 0;
+        const resultado = limpiarEnteroPositivo(inputContador.value);
+        inputContador.value = resultado.texto;
+        cantidadSelector = resultado.texto ? Number(resultado.texto) : 0;
+
+        if (resultado.error) {
+            mostrarAlertaFiltros(resultado.error);
+        } else {
+            ocultarAlertaFiltros();
+        }
     });
 
     inputContador.addEventListener("blur", () => {
-        const limpio = limpiarEnteroPositivo(inputContador.value);
-        actualizarContadorVisual(limpio ? Number(limpio) : 0);
+        const resultado = limpiarEnteroPositivo(inputContador.value);
+        actualizarContadorVisual(resultado.texto ? Number(resultado.texto) : 0);
     });
 
     btnSumar.addEventListener("click", () => {
         if (cantidadSelector < MAX_CANTIDAD) {
+            ocultarAlertaFiltros();
             actualizarContadorVisual(cantidadSelector + 1);
+        } else {
+            mostrarAlertaFiltros(`La cantidad máxima permitida es ${MAX_CANTIDAD.toLocaleString("es-MX")} unidades`);
         }
     });
 
     btnRestar.addEventListener("click", () => {
         if (cantidadSelector > 0) {
+            ocultarAlertaFiltros();
             actualizarContadorVisual(cantidadSelector - 1);
+        } else {
+            mostrarAlertaFiltros("La cantidad no puede ser menor a 0");
         }
     });
 
@@ -250,13 +341,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (nuevaCantidadTotal > producto.cantidad) {
             mostrarAvisoVenta(
-                `Stock insuficiente para "${producto.nombre}". Solo hay ${producto.cantidad} disponibles`,
+                `Stock insuficiente para "${producto.nombre}", solo hay ${producto.cantidad} disponibles`,
                 "error"
             );
             return;
         }
 
         ocultarAvisoVenta();
+        ocultarAlertaFiltros();
 
         if (existente) {
             existente.cantidad = nuevaCantidadTotal;
@@ -287,9 +379,13 @@ document.addEventListener("DOMContentLoaded", () => {
             carrito.splice(indice, 1);
             ocultarAvisoVenta();
         } else if (nuevaCantidad > MAX_CANTIDAD) {
+            mostrarAvisoVenta(
+                `La cantidad máxima permitida por producto es ${MAX_CANTIDAD.toLocaleString("es-MX")} unidades`,
+                "error"
+            );
             return;
         } else if (nuevaCantidad > item.stockMax) {
-            mostrarAvisoVenta(`Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`, "error");
+            mostrarAvisoVenta(`Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}"`, "error");
             return;
         } else {
             item.cantidad = nuevaCantidad;
@@ -416,7 +512,7 @@ document.addEventListener("DOMContentLoaded", () => {
     listaCarrito.addEventListener("keydown", (e) => {
         const inputCant = e.target.closest(".input-item-cantidad");
         if (!inputCant) return;
-        bloquearTeclasNoEnteras(e, inputCant);
+        bloquearTeclasNoEnteras(e, inputCant, (msg) => mostrarAvisoVenta(msg, "error"));
     });
 
     listaCarrito.addEventListener("input", (e) => {
@@ -427,7 +523,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const item = carrito.find((prod) => prod.id === productoId);
         if (!item) return;
 
-        let limpio = limpiarEnteroPositivo(inputCant.value);
+        const resultado = limpiarEnteroPositivo(inputCant.value);
+        let limpio = resultado.texto;
+
+        if (resultado.error) {
+            mostrarAvisoVenta(resultado.error, "error");
+        }
 
         if (limpio !== "") {
             let numero = Number(limpio);
@@ -437,11 +538,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 limpio = String(limitePermitido);
                 if (item.stockMax < MAX_CANTIDAD) {
                     mostrarAvisoVenta(
-                        `Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}".`,
+                        `Solo hay ${item.stockMax} piezas disponibles de "${item.nombre}"`,
+                        "error"
+                    );
+                } else {
+                    mostrarAvisoVenta(
+                        `La cantidad máxima permitida es ${MAX_CANTIDAD.toLocaleString("es-MX")} unidades`,
                         "error"
                     );
                 }
-            } else {
+            } else if (!resultado.error) {
                 ocultarAvisoVenta();
             }
             item.cantidad = numero;
@@ -463,7 +569,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!productos || productos.length === 0) {
             rejillaProductos.innerHTML = `
                 <p style="grid-column: 1 / -1; text-align: center; padding: 1.5rem; color: #7b5e5b;">
-                    No se encontraron productos activos.
+                    No se encontraron productos activos
                 </p>
             `;
             return;
@@ -516,6 +622,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             catalogoProductos = datos.productos || [];
+            // Sincroniza stockMax de productos ya agregados al carrito
             carrito.forEach((item) => {
                 const prodActualizado = catalogoProductos.find((p) => p.id === item.id);
                 if (prodActualizado) {
@@ -533,81 +640,157 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Bloqueo de signos y límite de 20 caracteres en Código de barras
-    inputCodigo.addEventListener("input", () => {
-        const limpio = limpiarCodigoSinSignos(inputCodigo.value);
-        if (inputCodigo.value !== limpio) {
-            inputCodigo.value = limpio;
-        }
-    });
-
-    // Lectura con escáner de código de barras / QR
+    // Validación de Código de barras: solo letras y números, máximo 20 caracteres
     inputCodigo.addEventListener("keydown", async (e) => {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
+        if (e.key === "Enter") {
+            e.preventDefault();
 
-        const codigoEscaneado = limpiarCodigoSinSignos(inputCodigo.value);
-        if (!codigoEscaneado) return;
+            const codigoEscaneado = inputCodigo.value.slice(0, LIMITE_CODIGO_BARRAS).trim();
+            if (!codigoEscaneado) return;
 
-        inputCodigo.value = "";
-        const cant = obtenerCantidadParaAgregar();
+            inputCodigo.value = "";
+            ocultarAlertaFiltros();
+            const cant = obtenerCantidadParaAgregar();
 
-        const enMemoria = catalogoProductos.find(
-            (p) => p.codigo_consulta.toLowerCase() === codigoEscaneado.toLowerCase()
-        );
-        if (enMemoria) {
-            agregarProductoAlCarrito(enMemoria, cant);
-            inputCodigo.focus();
-            return;
-        }
-
-        try {
-            const resp = await fetch(
-                `/api/venta-operador/codigo/${encodeURIComponent(codigoEscaneado)}`
+            const enMemoria = catalogoProductos.find(
+                (p) => p.codigo_consulta.toLowerCase() === codigoEscaneado.toLowerCase()
             );
-            const datos = await resp.json();
-
-            if (!resp.ok || !datos.ok) {
-                mostrarAvisoVenta(
-                    datos.mensaje || `No se encontró el código "${codigoEscaneado}"`,
-                    "error"
-                );
+            if (enMemoria) {
+                agregarProductoAlCarrito(enMemoria, cant);
                 inputCodigo.focus();
                 return;
             }
 
-            agregarProductoAlCarrito(datos.producto, cant);
-        } catch (error) {
-            console.error("Error al escanear código:", error);
-            mostrarAvisoVenta("No se pudo consultar el código escaneado", "error");
-        } finally {
-            inputCodigo.focus();
+            try {
+                const resp = await fetch(
+                    `/api/venta-operador/codigo/${encodeURIComponent(codigoEscaneado)}`
+                );
+                const datos = await resp.json();
+
+                if (!resp.ok || !datos.ok) {
+                    mostrarAvisoVenta(
+                        datos.mensaje || `No se encontró el código "${codigoEscaneado}"`,
+                        "error"
+                    );
+                    inputCodigo.focus();
+                    return;
+                }
+
+                agregarProductoAlCarrito(datos.producto, cant);
+            } catch (error) {
+                console.error("Error al escanear código:", error);
+                mostrarAvisoVenta("No se pudo consultar el código escaneado", "error");
+            } finally {
+                inputCodigo.focus();
+            }
+            return;
+        }
+
+        const teclasPermitidas = [
+            "Backspace",
+            "Delete",
+            "Tab",
+            "Escape",
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            "Home",
+            "End"
+        ];
+        if (e.ctrlKey || e.metaKey || e.altKey || teclasPermitidas.includes(e.key)) return;
+
+        if (e.key.length === 1 && !/^[\p{L}\p{N}]$/u.test(e.key)) {
+            e.preventDefault();
+            mostrarAlertaFiltros("El código de barras solo acepta letras y números");
+            return;
+        }
+
+        const haySeleccion = inputCodigo.selectionStart !== inputCodigo.selectionEnd;
+        if (e.key.length === 1 && !haySeleccion && inputCodigo.value.length >= LIMITE_CODIGO_BARRAS) {
+            e.preventDefault();
+            mostrarAlertaFiltros("El código de barras no puede tener más de 20 caracteres");
         }
     });
 
-    // Bloqueo de signos (excepto ' y ()) y límite de 60 caracteres en Buscar por nombre
+    inputCodigo.addEventListener("input", () => {
+        const sinSimbolos = inputCodigo.value.replace(REGEX_CODIGO_INVALIDO, "");
+        if (sinSimbolos !== inputCodigo.value) {
+            inputCodigo.value = sinSimbolos.slice(0, LIMITE_CODIGO_BARRAS);
+            mostrarAlertaFiltros("El código de barras solo acepta letras y números");
+            return;
+        }
+
+        if (inputCodigo.value.length > LIMITE_CODIGO_BARRAS) {
+            inputCodigo.value = inputCodigo.value.slice(0, LIMITE_CODIGO_BARRAS);
+            mostrarAlertaFiltros("El código de barras no puede tener más de 20 caracteres");
+        } else {
+            ocultarAlertaFiltros();
+        }
+    });
+
+    // Búsqueda por nombre: acepta () . & ' " - , límite de 60 caracteres y muestra advertencia
+    inputBuscarNombre.addEventListener("keydown", (e) => {
+        const teclasPermitidas = [
+            "Backspace",
+            "Delete",
+            "Tab",
+            "Escape",
+            "Enter",
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            "Home",
+            "End"
+        ];
+        if (e.ctrlKey || e.metaKey || e.altKey || teclasPermitidas.includes(e.key)) return;
+
+        REGEX_NOMBRE_INVALIDO.lastIndex = 0;
+        if (e.key.length === 1 && REGEX_NOMBRE_INVALIDO.test(e.key)) {
+            REGEX_NOMBRE_INVALIDO.lastIndex = 0;
+            e.preventDefault();
+            mostrarAlertaFiltros("La búsqueda por nombre no admite símbolos especiales");
+            return;
+        }
+        REGEX_NOMBRE_INVALIDO.lastIndex = 0;
+
+        const haySeleccion = inputBuscarNombre.selectionStart !== inputBuscarNombre.selectionEnd;
+        if (e.key.length === 1 && !haySeleccion && inputBuscarNombre.value.length >= LIMITE_BUSCAR_NOMBRE) {
+            e.preventDefault();
+            mostrarAlertaFiltros("La búsqueda por nombre no puede tener más de 60 caracteres");
+        }
+    });
+
     inputBuscarNombre.addEventListener("input", () => {
-        const limpio = limpiarNombrePermitido(inputBuscarNombre.value);
-        if (inputBuscarNombre.value !== limpio) {
-            inputBuscarNombre.value = limpio;
+        const sinSignos = inputBuscarNombre.value.replace(REGEX_NOMBRE_INVALIDO, "");
+        if (sinSignos !== inputBuscarNombre.value) {
+            inputBuscarNombre.value = sinSignos.slice(0, LIMITE_BUSCAR_NOMBRE);
+            mostrarAlertaFiltros("La búsqueda por nombre no admite símbolos especiales");
+        } else if (inputBuscarNombre.value.length > LIMITE_BUSCAR_NOMBRE) {
+            inputBuscarNombre.value = inputBuscarNombre.value.slice(0, LIMITE_BUSCAR_NOMBRE);
+            mostrarAlertaFiltros("La búsqueda por nombre no puede tener más de 60 caracteres");
+        } else {
+            ocultarAlertaFiltros();
         }
 
         clearTimeout(timerBusqueda);
         timerBusqueda = setTimeout(() => {
-            cargarProductos(limpio.trim());
+            cargarProductos(inputBuscarNombre.value.trim());
         }, 180);
     });
 
     // Vaciar carrito
     btnVaciar.addEventListener("click", () => {
         if (carrito.length === 0) {
-            mostrarAvisoVenta("No hay productos en la venta actual para vaciar.", "error");
+            mostrarAvisoVenta("No hay productos en la venta actual para vaciar", "error");
             inputCodigo.focus();
             return;
         }
         carrito = [];
         actualizarContadorVisual(0);
         ocultarAvisoVenta();
+        ocultarAlertaFiltros();
         renderizarCarrito();
         inputCodigo.focus();
     });
@@ -615,7 +798,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Cobrar y guardar venta en SQLite
     btnPagar.addEventListener("click", async () => {
         if (carrito.length === 0) {
-            mostrarAvisoVenta("Seleccione al menos un producto para realizar la venta.", "error");
+            mostrarAvisoVenta("Seleccione al menos un producto para realizar la venta", "error");
             inputCodigo.focus();
             return;
         }
@@ -623,7 +806,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const usuarioSesion = obtenerUsuarioSesion();
         if (!usuarioSesion || !usuarioSesion.id) {
             mostrarAvisoVenta(
-                "No se detectó la sesión del operador. Inicia sesión nuevamente",
+                "No se detectó la sesión del operador, inicia sesión nuevamente",
                 "error"
             );
             setTimeout(() => window.location.replace("index.html"), 1200);
@@ -656,6 +839,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
+            // Deja disponible la venta recién guardada para el módulo de impresión de ticket
             window.ultimaVentaDolcetto = datos.venta;
             window.dispatchEvent(
                 new CustomEvent("dolcetto:venta-completada", { detail: datos.venta })
@@ -663,8 +847,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
             carrito = [];
             actualizarContadorVisual(0);
+            ocultarAlertaFiltros();
             renderizarCarrito();
-            await cargarProductos(limpiarNombrePermitido(inputBuscarNombre.value).trim());
+            await cargarProductos(inputBuscarNombre.value.trim());
 
             mostrarAvisoVenta(
                 `Venta ${datos.venta.folioFormateado} registrada por $${formatoMoneda.format(
@@ -686,7 +871,5 @@ document.addEventListener("DOMContentLoaded", () => {
         inputCodigo.focus();
     });
 
-    window.addEventListener("focus", () =>
-        cargarProductos(limpiarNombrePermitido(inputBuscarNombre.value).trim())
-    );
+    window.addEventListener("focus", () => cargarProductos(inputBuscarNombre.value.trim()));
 });

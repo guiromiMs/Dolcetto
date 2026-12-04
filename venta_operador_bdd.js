@@ -5,11 +5,11 @@ const LIMITE_CODIGO_BARRAS = 20;
 const LIMITE_BUSCAR_NOMBRE = 60;
 const MAX_CANTIDAD_VENTA = 10000;
 
+/**
+ * Lista los productos activos para mostrarlos en la rejilla de venta_operador.html.
+ */
 function listarProductosParaVenta(busqueda = '') {
-  const texto = String(busqueda || '')
-    .replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9\s'()]/g, '')
-    .trim()
-    .slice(0, LIMITE_BUSCAR_NOMBRE);
+  const texto = String(busqueda || '').trim().slice(0, LIMITE_BUSCAR_NOMBRE);
 
   const filas = texto
     ? db
@@ -52,11 +52,11 @@ function listarProductosParaVenta(busqueda = '') {
   }));
 }
 
+/**
+ * Busca un producto activo por código exacto (ideal para lector de código de barras / QR).
+ */
 function buscarProductoPorCodigo(codigo) {
-  const codigoLimpio = String(codigo || '')
-    .replace(/[^A-Za-z0-9]/g, '')
-    .trim()
-    .slice(0, LIMITE_CODIGO_BARRAS);
+  const codigoLimpio = String(codigo || '').trim().slice(0, LIMITE_CODIGO_BARRAS);
   if (!codigoLimpio) return null;
 
   const fila = db
@@ -86,6 +86,10 @@ function buscarProductoPorCodigo(codigo) {
   };
 }
 
+/**
+ * Registra la venta en VENTAS, guarda cada renglón en DETALLE_VENTAS
+ * y descuenta el inventario en PRODUCTOS de forma atómica.
+ */
 function registrarVenta({ usuarioId, items }) {
   const idOperador = Number(usuarioId);
   if (!Number.isInteger(idOperador) || idOperador <= 0) {
@@ -96,6 +100,7 @@ function registrarVenta({ usuarioId, items }) {
     return { ok: false, mensaje: 'Agrega al menos un producto a la venta.' };
   }
 
+  // Agrupar por producto_id y validar límite máximo de 10,000 unidades
   const mapaItems = new Map();
   for (const item of items) {
     const prodId = Number(item.productoId);
@@ -157,6 +162,7 @@ function registrarVenta({ usuarioId, items }) {
     const subtotal = Number((total / (1 + TASA_IVA)).toFixed(2));
     const iva = Number((total - subtotal).toFixed(2));
 
+    // 1. Insertar encabezado en VENTAS
     const infoVenta = db
       .prepare(
         `INSERT INTO VENTAS (usuario_id, subtotal, iva, total)
@@ -166,6 +172,7 @@ function registrarVenta({ usuarioId, items }) {
 
     const folio = Number(infoVenta.lastInsertRowid);
 
+    // 2. Insertar detalles y descontar stock
     const stmtDetalle = db.prepare(
       `INSERT INTO DETALLE_VENTAS (venta_folio, producto_id, cantidad, precio_unitario, importe)
        VALUES (?, ?, ?, ?, ?)`

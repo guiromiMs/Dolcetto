@@ -813,12 +813,15 @@ function csvCierre(filtros = {}) {
   const f = validarFiltroCierre(filtros);
   if (!f.ok) return f;
   const { desglose } = obtenerDatosCierre(f.fecha);
-  const lineas = [['Usuario', 'Tickets', 'Ventas', 'Devoluciones', 'Total neto'].join(',')];
+  const lineas = [
+    ['Usuario', 'Tickets venta', 'Tickets devolución', 'Ventas', 'Devoluciones', 'Total neto'].join(',')
+  ];
   for (const u of desglose) {
     lineas.push(
       [
         celdaCsv(u.usuario),
         u.tickets,
+        u.num_devs,
         importeCsv(u.ventas),
         importeCsv(u.devoluciones),
         importeCsv(u.total_neto)

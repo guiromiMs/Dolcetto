@@ -10,6 +10,7 @@ const chkEstado = document.getElementById('chk_estado');
 const chkExistencia = document.getElementById('chk_existencia');
 
 const MAX_BUSQUEDA = 60;
+const REGEX_BUSQUEDA_INVALIDA = /[^a-zA-Z0-9áéíóúÁÉÍÓÚüÜñÑ\s\-_.()']/g;
 let paginaActual = 1;
 
 function crear(etiqueta, clase, texto) {
@@ -55,6 +56,7 @@ if (formFiltros) {
 }
 
 function mostrarMensajeFiltro(texto) {
+  const mensajeLimpio = String(texto ?? '').replace(/\.+$/, '');
   alertaFiltro.innerHTML = `
     <span style="
       display: inline-flex;
@@ -69,7 +71,7 @@ function mostrarMensajeFiltro(texto) {
       font-size: 0.8rem;
       flex-shrink: 0;
     ">!</span>
-    <span>${escaparHTML(texto)}</span>
+    <span>${escaparHTML(mensajeLimpio)}</span>
   `;
   alertaFiltro.style.display = 'flex';
 }
@@ -201,20 +203,71 @@ async function cargarProductos() {
   }
 }
 
-// Limita a 60 caracteres y marca automáticamente su checkbox correspondiente
+// Bloquea signos especiales (permite letras, números, espacios y ' ( ) - _ .) y limita a 60 caracteres
 if (campoBuscar) {
+  campoBuscar.maxLength = MAX_BUSQUEDA;
+
+  campoBuscar.addEventListener('keydown', (evento) => {
+    const teclasPermitidas = [
+      'Backspace',
+      'Delete',
+      'Tab',
+      'Escape',
+      'Enter',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End'
+    ];
+    if (evento.ctrlKey || evento.metaKey || evento.altKey || teclasPermitidas.includes(evento.key)) {
+      return;
+    }
+
+    REGEX_BUSQUEDA_INVALIDA.lastIndex = 0;
+    if (evento.key.length === 1 && REGEX_BUSQUEDA_INVALIDA.test(evento.key)) {
+      REGEX_BUSQUEDA_INVALIDA.lastIndex = 0;
+      evento.preventDefault();
+      mostrarMensajeFiltro('El código o nombre no admite signos especiales');
+      return;
+    }
+    REGEX_BUSQUEDA_INVALIDA.lastIndex = 0;
+
+    const haySeleccion = campoBuscar.selectionStart !== campoBuscar.selectionEnd;
+    if (evento.key.length === 1 && !haySeleccion && campoBuscar.value.length >= MAX_BUSQUEDA) {
+      evento.preventDefault();
+      mostrarMensajeFiltro('La búsqueda por código o nombre no puede tener más de 60 caracteres');
+    }
+  });
+
   campoBuscar.addEventListener('input', () => {
-    if (campoBuscar.value.length > MAX_BUSQUEDA) {
+    const sinSignos = campoBuscar.value.replace(REGEX_BUSQUEDA_INVALIDA, '');
+    if (sinSignos !== campoBuscar.value) {
+      campoBuscar.value = sinSignos.slice(0, MAX_BUSQUEDA);
+      mostrarMensajeFiltro('El código o nombre no admite signos especiales');
+    } else if (campoBuscar.value.length > MAX_BUSQUEDA) {
       campoBuscar.value = campoBuscar.value.slice(0, MAX_BUSQUEDA);
       mostrarMensajeFiltro('La búsqueda por código o nombre no puede tener más de 60 caracteres');
     } else {
       ocultarMensajeFiltro();
     }
+
     if (chkBuscar && campoBuscar.value.trim() !== '') {
       chkBuscar.checked = true;
     }
   });
 }
+
+if (chkBuscar) {
+  chkBuscar.addEventListener('change', () => {
+    ocultarMensajeFiltro();
+    if (chkBuscar.checked && campoBuscar) {
+      campoBuscar.focus();
+    }
+  });
+}
+
 if (selEstado && chkEstado) {
   selEstado.addEventListener('change', () => {
     ocultarMensajeFiltro();
@@ -231,6 +284,16 @@ if (selExistencia && chkExistencia) {
 formFiltros.addEventListener('submit', (evento) => {
   evento.preventDefault();
   ocultarMensajeFiltro();
+
+  if (chkBuscar && chkBuscar.checked) {
+    const textoBusqueda = campoBuscar ? campoBuscar.value.trim() : '';
+    if (!textoBusqueda) {
+      mostrarMensajeFiltro('El campo de código o nombre está vacío');
+      campoBuscar?.focus();
+      return;
+    }
+  }
+
   paginaActual = 1;
   cargarProductos();
 });

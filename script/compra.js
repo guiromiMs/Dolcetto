@@ -15,6 +15,7 @@ const MAX_CODIGO = 20;
 const MAX_BUSQUEDA = 60;
 const MAX_PROVEEDOR = 60;
 const REGEX_TEXTO_INVALIDO = /[^a-zA-Z0-9áéíóúÁÉÍÓÚüÜñÑ\s().&'-]/g;
+const REGEX_CODIGO_INVALIDO = /[^a-zA-Z0-9ñÑ_-]/g;
 
 // Usuario que inició sesión
 let usuario = null;
@@ -33,6 +34,16 @@ function crear(etiqueta, clase, texto) {
   if (clase) elemento.className = clase;
   if (texto !== undefined) elemento.textContent = texto;
   return elemento;
+}
+
+function escaparHTML(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, (caracter) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[caracter]));
 }
 
 function dosDigitos(n) {
@@ -72,54 +83,158 @@ function actualizarTotal() {
   totalCompra.textContent = formatoNumero(centavos / 100);
 }
 
-// Mensaje unificado (mismo estilo de alerta que en Devolución)
-const mensaje = document.createElement('p');
-mensaje.className = 'msj_error';
-mensaje.setAttribute('role', 'alert');
-
-function mostrarMensaje(texto, tipo = 'error') {
-  mensaje.textContent = texto;
-  mensaje.style.padding = '0.65rem 1rem';
-  mensaje.style.borderRadius = '10px';
-
-  if (tipo === 'ok') {
-    mensaje.style.color = '#067647';
-    mensaje.style.backgroundColor = '#ecfdf3';
-    mensaje.style.border = '1px solid #abefc6';
-    mensaje.style.fontWeight = '600';
-  } else {
-    mensaje.style.color = '#b42318';
-    mensaje.style.backgroundColor = '#fef3f2';
-    mensaje.style.border = '1px solid #fecdca';
-    mensaje.style.fontWeight = '';
-  }
-
-  if (!mensaje.isConnected) {
-    document.querySelector('.barra_total').before(mensaje);
-  }
+// Contenedores de alerta (mismo diseño con ícono circular que en Historial de ventas)
+function crearContenedorAlerta(id, margenCss) {
+  const div = document.createElement('div');
+  div.id = id;
+  div.setAttribute('role', 'alert');
+  div.style.cssText = `
+    display: none;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    ${margenCss}
+  `;
+  return div;
 }
+
+const alertaEncabezado = crearContenedorAlerta('alerta_compra_encabezado', 'margin-top: 1rem;');
+const alertaDetalle = crearContenedorAlerta('alerta_compra_detalle', 'margin-top: 1rem; margin-bottom: 1rem;');
+const alertaTotal = crearContenedorAlerta('alerta_compra_total', 'margin-top: 1rem; margin-bottom: 0.75rem;');
+
+const seccionEncabezado = campoProveedor?.closest('section, .tarjeta');
+if (seccionEncabezado) {
+  seccionEncabezado.appendChild(alertaEncabezado);
+}
+if (formDetalle) {
+  formDetalle.insertAdjacentElement('afterend', alertaDetalle);
+}
+const barraTotal = document.querySelector('.barra_total');
+if (barraTotal) {
+  barraTotal.before(alertaTotal);
+}
+
+const alertasPorZona = {
+  encabezado: alertaEncabezado.isConnected ? alertaEncabezado : alertaTotal,
+  detalle: alertaDetalle.isConnected ? alertaDetalle : alertaTotal,
+  total: alertaTotal
+};
 
 function quitarMensaje() {
-  mensaje.remove();
+  [alertaEncabezado, alertaDetalle, alertaTotal].forEach((alerta) => {
+    alerta.style.display = 'none';
+    alerta.innerHTML = '';
+  });
 }
 
-// Filtra caracteres especiales, limita a 60 caracteres y limpia alertas al escribir proveedor
-campoProveedor.addEventListener('input', () => {
-  const sinSimbolos = campoProveedor.value.replace(REGEX_TEXTO_INVALIDO, '');
-  if (sinSimbolos !== campoProveedor.value) {
-    campoProveedor.value = sinSimbolos.slice(0, MAX_PROVEEDOR);
-    mostrarMensaje('El nombre del proveedor no admite símbolos especiales');
-    return;
-  }
+function mostrarMensaje(texto, tipo = 'error', zona = 'detalle') {
+  quitarMensaje();
+  const destino = alertasPorZona[zona] || alertaDetalle;
+  const mensajeLimpio = String(texto ?? '').replace(/^✓\s*/, '').replace(/\.+$/, '');
+  const esOk = tipo === 'ok';
 
-  if (campoProveedor.value.length > MAX_PROVEEDOR) {
-    campoProveedor.value = campoProveedor.value.slice(0, MAX_PROVEEDOR);
-    mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres');
-    return;
-  }
+  const colorTexto = esOk ? '#067647' : '#861427';
+  const colorFondo = esOk ? '#ecfdf3' : '#fdf2f2';
+  const colorBorde = esOk ? '#abefc6' : '#f5c2c7';
+  const icono = esOk ? '✓' : '!';
 
-  if (campoProveedor.value.trim() !== '') quitarMensaje();
-});
+  destino.style.background = colorFondo;
+  destino.style.border = `1px solid ${colorBorde}`;
+  destino.style.color = colorTexto;
+  destino.innerHTML = `
+    <span style="
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: ${colorTexto};
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    ">${icono}</span>
+    <span>${escaparHTML(mensajeLimpio)}</span>
+  `;
+  destino.style.display = 'flex';
+  destino.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function esTeclaControl(evento) {
+  const teclasPermitidas = [
+    'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Home', 'End', 'Enter'
+  ];
+  return (
+    teclasPermitidas.includes(evento.key) ||
+    evento.ctrlKey ||
+    evento.metaKey ||
+    evento.altKey
+  );
+}
+
+// Validación en tiempo real para Proveedor (máx. 60 caracteres y sin símbolos especiales)
+if (campoProveedor) {
+  campoProveedor.maxLength = MAX_PROVEEDOR;
+
+  campoProveedor.addEventListener('keydown', (evento) => {
+    if (esTeclaControl(evento)) return;
+
+    REGEX_TEXTO_INVALIDO.lastIndex = 0;
+    if (evento.key.length === 1 && REGEX_TEXTO_INVALIDO.test(evento.key)) {
+      REGEX_TEXTO_INVALIDO.lastIndex = 0;
+      evento.preventDefault();
+      mostrarMensaje('El nombre del proveedor no admite símbolos especiales', 'error', 'encabezado');
+      return;
+    }
+    REGEX_TEXTO_INVALIDO.lastIndex = 0;
+
+    const haySeleccion = campoProveedor.selectionStart !== campoProveedor.selectionEnd;
+    if (evento.key.length === 1 && !haySeleccion && campoProveedor.value.length >= MAX_PROVEEDOR) {
+      evento.preventDefault();
+      mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres', 'error', 'encabezado');
+    }
+  });
+
+  campoProveedor.addEventListener('paste', (evento) => {
+    const textoPegado = (evento.clipboardData || window.clipboardData)?.getData('text') || '';
+    const limpio = textoPegado.replace(REGEX_TEXTO_INVALIDO, '');
+    const seleccion = campoProveedor.selectionEnd - campoProveedor.selectionStart;
+    const longitudFinal = campoProveedor.value.length - seleccion + limpio.length;
+
+    if (limpio !== textoPegado) {
+      setTimeout(() => {
+        mostrarMensaje('El nombre del proveedor no admite símbolos especiales', 'error', 'encabezado');
+      }, 0);
+    } else if (longitudFinal > MAX_PROVEEDOR) {
+      setTimeout(() => {
+        mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres', 'error', 'encabezado');
+      }, 0);
+    }
+  });
+
+  campoProveedor.addEventListener('input', (evento) => {
+    const sinSimbolos = campoProveedor.value.replace(REGEX_TEXTO_INVALIDO, '');
+    if (sinSimbolos !== campoProveedor.value) {
+      campoProveedor.value = sinSimbolos.slice(0, MAX_PROVEEDOR);
+      mostrarMensaje('El nombre del proveedor no admite símbolos especiales', 'error', 'encabezado');
+      return;
+    }
+
+    if (campoProveedor.value.length > MAX_PROVEEDOR) {
+      campoProveedor.value = campoProveedor.value.slice(0, MAX_PROVEEDOR);
+      mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres', 'error', 'encabezado');
+      return;
+    }
+
+    if (evento.inputType?.startsWith('delete') || campoProveedor.value.length < MAX_PROVEEDOR) {
+      quitarMensaje();
+    }
+  });
+}
 
 // El folio lo asigna la base de datos: aquí solo se muestra y NO se puede escribir
 campoFolio.readOnly = true;
@@ -178,7 +293,7 @@ function cambiarCantidad(linea, nueva) {
     quitarMensaje();
   } else if (nueva > MAX_CANTIDAD) {
     linea.cantidad = MAX_CANTIDAD;
-    mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas');
+    mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas', 'error', 'total');
   } else {
     linea.cantidad = nueva;
     quitarMensaje();
@@ -231,7 +346,7 @@ function crearFila(linea) {
     let numero = Number(soloDigitos);
     if (numero > MAX_CANTIDAD) {
       numero = MAX_CANTIDAD;
-      mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas');
+      mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas', 'error', 'total');
     } else {
       quitarMensaje();
     }
@@ -270,15 +385,31 @@ function crearFila(linea) {
       return;
     }
     bloquearTeclasInvalidas(evento, costo, true);
+    if (evento.defaultPrevented) return;
+
+    const haySeleccion = costo.selectionStart !== costo.selectionEnd;
+    const valorActual = aNumero(costo.value);
+    if (
+      !haySeleccion &&
+      (evento.key === '.' || /^\d$/.test(evento.key)) &&
+      Number.isFinite(valorActual) &&
+      valorActual >= MAX_COSTO
+    ) {
+      evento.preventDefault();
+      mostrarMensaje('No puedes ingresar un costo unitario mayor a $10,000.00', 'error', 'total');
+    }
   });
 
-  costo.addEventListener('input', () => {
+  costo.addEventListener('input', (evento) => {
     let limpio = costo.value.replace(/[^0-9.]/g, '');
+    let excedioDecimales = false;
 
     const indicePunto = limpio.indexOf('.');
     if (indicePunto !== -1) {
       const enteros = limpio.slice(0, indicePunto);
-      const decimales = limpio.slice(indicePunto + 1).replace(/\./g, '').slice(0, 2);
+      const soloDecimales = limpio.slice(indicePunto + 1).replace(/\./g, '');
+      if (soloDecimales.length > 2) excedioDecimales = true;
+      const decimales = soloDecimales.slice(0, 2);
       limpio = (enteros === '' ? '0' : enteros) + '.' + decimales;
     }
 
@@ -287,10 +418,10 @@ function crearFila(linea) {
     }
 
     const numero = aNumero(limpio);
-    if (Number.isFinite(numero) && numero > MAX_COSTO) {
+    if (Number.isFinite(numero) && (numero > MAX_COSTO || (numero === MAX_COSTO && excedioDecimales))) {
       limpio = MAX_COSTO.toFixed(2);
-      mostrarMensaje('No puedes ingresar un costo unitario mayor a $10,000.00');
-    } else {
+      mostrarMensaje('No puedes ingresar un costo unitario mayor a $10,000.00', 'error', 'total');
+    } else if (evento.inputType?.startsWith('delete') || !Number.isFinite(numero) || numero < MAX_COSTO) {
       quitarMensaje();
     }
 
@@ -340,7 +471,7 @@ function agregarProducto(producto) {
   let esNueva = false;
   if (existente) {
     if (existente.cantidad >= MAX_CANTIDAD) {
-      mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas');
+      mostrarMensaje('No puedes ingresar una cantidad mayor a 10,000 piezas', 'error', 'detalle');
     } else {
       existente.cantidad += 1;
     }
@@ -378,7 +509,7 @@ formDetalle.addEventListener('submit', async (evento) => {
       const respuesta = await fetch('/api/compras/producto?' + new URLSearchParams({ codigo }));
       const datos = await respuesta.json();
       if (!datos.ok) {
-        mostrarMensaje(datos.mensaje);
+        mostrarMensaje(datos.mensaje, 'error', 'detalle');
         campoCodigo.select();
         return;
       }
@@ -399,16 +530,18 @@ formDetalle.addEventListener('submit', async (evento) => {
         mostrarMensaje(
           encontrados.length === 0
             ? 'No se encontró ningún producto activo que coincida con "' + nombre + '"'
-            : 'Hay varios productos que coinciden con "' + nombre + '". Elige uno de las sugerencias o escribe su código'
+            : 'Hay varios productos que coinciden con "' + nombre + '". Elige uno de las sugerencias o escribe su código',
+          'error',
+          'detalle'
         );
         return;
       }
       agregarProducto(elegido);
     } else {
-      mostrarMensaje('Escribe o escanea un código, o busca un producto por nombre');
+      mostrarMensaje('Escribe o escanea un código, o busca un producto por nombre', 'error', 'detalle');
     }
   } catch (e) {
-    mostrarMensaje('No se pudo conectar con el servidor');
+    mostrarMensaje('No se pudo conectar con el servidor', 'error', 'detalle');
   }
 });
 
@@ -418,38 +551,78 @@ listaSugerencias.id = 'sugerencias_producto';
 document.body.appendChild(listaSugerencias);
 campoNombre.setAttribute('list', listaSugerencias.id);
 
-campoCodigo.addEventListener('input', () => {
+campoCodigo.maxLength = MAX_CODIGO;
+campoCodigo.addEventListener('keydown', (evento) => {
+  if (esTeclaControl(evento)) return;
+
+  REGEX_CODIGO_INVALIDO.lastIndex = 0;
+  if (evento.key.length === 1 && REGEX_CODIGO_INVALIDO.test(evento.key)) {
+    REGEX_CODIGO_INVALIDO.lastIndex = 0;
+    evento.preventDefault();
+    mostrarMensaje('El código solo puede contener letras, números y guiones', 'error', 'detalle');
+    return;
+  }
+  REGEX_CODIGO_INVALIDO.lastIndex = 0;
+
+  const haySeleccion = campoCodigo.selectionStart !== campoCodigo.selectionEnd;
+  if (evento.key.length === 1 && !haySeleccion && campoCodigo.value.length >= MAX_CODIGO) {
+    evento.preventDefault();
+    mostrarMensaje('El código de producto no puede tener más de 20 caracteres', 'error', 'detalle');
+  }
+});
+
+campoCodigo.addEventListener('input', (evento) => {
   campoNombre.value = '';
 
-  const sinSimbolos = campoCodigo.value.replace(/[^a-zA-Z0-9ñÑ_-]/g, '');
+  const sinSimbolos = campoCodigo.value.replace(REGEX_CODIGO_INVALIDO, '');
   if (sinSimbolos !== campoCodigo.value) {
-    campoCodigo.value = sinSimbolos;
-    mostrarMensaje('El código solo puede contener letras, números y guiones');
+    campoCodigo.value = sinSimbolos.slice(0, MAX_CODIGO);
+    mostrarMensaje('El código solo puede contener letras, números y guiones', 'error', 'detalle');
     return;
   }
 
   if (campoCodigo.value.length > MAX_CODIGO) {
     campoCodigo.value = campoCodigo.value.slice(0, MAX_CODIGO);
-    mostrarMensaje('El código de producto no puede tener más de 20 caracteres');
-  } else {
+    mostrarMensaje('El código de producto no puede tener más de 20 caracteres', 'error', 'detalle');
+  } else if (evento.inputType?.startsWith('delete') || campoCodigo.value.length < MAX_CODIGO) {
     quitarMensaje();
   }
 });
 
 let temporizador = null;
 let numeroBusqueda = 0;
-campoNombre.addEventListener('input', () => {
+campoNombre.maxLength = MAX_BUSQUEDA;
+campoNombre.addEventListener('keydown', (evento) => {
+  if (esTeclaControl(evento)) return;
+
+  REGEX_TEXTO_INVALIDO.lastIndex = 0;
+  if (evento.key.length === 1 && REGEX_TEXTO_INVALIDO.test(evento.key)) {
+    REGEX_TEXTO_INVALIDO.lastIndex = 0;
+    evento.preventDefault();
+    mostrarMensaje('La búsqueda por nombre no admite símbolos especiales', 'error', 'detalle');
+    return;
+  }
+  REGEX_TEXTO_INVALIDO.lastIndex = 0;
+
+  const haySeleccion = campoNombre.selectionStart !== campoNombre.selectionEnd;
+  if (evento.key.length === 1 && !haySeleccion && campoNombre.value.length >= MAX_BUSQUEDA) {
+    evento.preventDefault();
+    mostrarMensaje('La búsqueda por nombre no puede tener más de 60 caracteres', 'error', 'detalle');
+  }
+});
+
+campoNombre.addEventListener('input', (evento) => {
   campoCodigo.value = '';
   clearTimeout(temporizador);
 
   const sinSimbolos = campoNombre.value.replace(REGEX_TEXTO_INVALIDO, '');
   if (sinSimbolos !== campoNombre.value) {
     campoNombre.value = sinSimbolos.slice(0, MAX_BUSQUEDA);
-    mostrarMensaje('La búsqueda por nombre no admite símbolos especiales');
+    mostrarMensaje('La búsqueda por nombre no admite símbolos especiales', 'error', 'detalle');
   } else if (campoNombre.value.length > MAX_BUSQUEDA) {
     campoNombre.value = campoNombre.value.slice(0, MAX_BUSQUEDA);
-    mostrarMensaje('La búsqueda por nombre no puede tener más de 60 caracteres');
-  } else {
+    mostrarMensaje('La búsqueda por nombre no puede tener más de 60 caracteres', 'error', 'detalle');
+  } else if (evento.inputType?.startsWith('delete') || campoNombre.value.length < MAX_BUSQUEDA) {
     quitarMensaje();
   }
 
@@ -483,27 +656,31 @@ botonConfirmar.addEventListener('click', async () => {
   quitarMensaje();
 
   if (!usuario) {
-    mostrarMensaje('Tu sesión no es válida. Vuelve a iniciar sesión');
+    mostrarMensaje('Tu sesión no es válida. Vuelve a iniciar sesión', 'error', 'total');
     return;
   }
   const proveedorLimpio = campoProveedor.value.trim();
   if (!proveedorLimpio) {
-    mostrarMensaje('Ingresa el proveedor');
+    mostrarMensaje('Ingresa el proveedor', 'error', 'encabezado');
     campoProveedor.focus();
     return;
   }
   if (proveedorLimpio.length > MAX_PROVEEDOR) {
-    mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres');
+    mostrarMensaje('El nombre del proveedor no puede tener más de 60 caracteres', 'error', 'encabezado');
     campoProveedor.focus();
     return;
   }
   if (lineas.length === 0) {
-    mostrarMensaje('Agrega al menos un producto a la compra');
+    mostrarMensaje('Agrega al menos un producto a la compra', 'error', 'total');
     return;
   }
   const sinCosto = lineas.find((l) => !(aNumero(l.costo) > 0) || aNumero(l.costo) > MAX_COSTO);
   if (sinCosto) {
-    mostrarMensaje('Ingresa un costo unitario válido (entre $0.01 y $10,000.00) para "' + sinCosto.nombre + '"');
+    mostrarMensaje(
+      'Ingresa un costo unitario válido (entre $0.01 y $10,000.00) para "' + sinCosto.nombre + '"',
+      'error',
+      'total'
+    );
     const campo = document.getElementById('costo_' + sinCosto.id);
     if (campo) campo.focus();
     return;
@@ -527,7 +704,7 @@ botonConfirmar.addEventListener('click', async () => {
     });
     const datos = await respuesta.json();
     if (!datos.ok) {
-      mostrarMensaje(datos.mensaje);
+      mostrarMensaje(datos.mensaje, 'error', 'total');
       return;
     }
 
@@ -558,13 +735,14 @@ botonConfirmar.addEventListener('click', async () => {
     dibujarTabla();
     cargarFolio();
     mostrarMensaje(
-      '✓ Compra ' + datos.folio_texto + ' registrada: ' + datos.unidades +
+      'Compra ' + datos.folio_texto + ' registrada: ' + datos.unidades +
         (datos.unidades === 1 ? ' pieza' : ' piezas') + ', total ' + dinero(datos.total) +
         '. Las existencias ya se actualizaron',
-      'ok'
+      'ok',
+      'total'
     );
   } catch (e) {
-    mostrarMensaje('No se pudo conectar con el servidor. La compra no se registró');
+    mostrarMensaje('No se pudo conectar con el servidor. La compra no se registró', 'error', 'total');
   } finally {
     guardando = false;
     botonConfirmar.disabled = lineas.length === 0;
@@ -583,10 +761,10 @@ async function precargarProductoDesdeUrl() {
     if (datos.ok && datos.producto) {
       agregarProducto(datos.producto);
     } else if (datos.mensaje) {
-      mostrarMensaje(datos.mensaje);
+      mostrarMensaje(datos.mensaje, 'error', 'detalle');
     }
   } catch (e) {
-    mostrarMensaje('No se pudo cargar el producto seleccionado desde inventario bajo');
+    mostrarMensaje('No se pudo cargar el producto seleccionado desde inventario bajo', 'error', 'detalle');
   } finally {
     window.history.replaceState({}, '', window.location.pathname);
   }
