@@ -449,6 +449,26 @@ select {
   border-bottom: 0;
 }
 
+/* Conserva las seis columnas y sus alineaciones solo en cierre de caja. */
+section[aria-labelledby="titulo_desglose"] .tabla {
+  min-width: 760px;
+}
+
+section[aria-labelledby="titulo_desglose"] .tabla th {
+  white-space: nowrap;
+}
+
+section[aria-labelledby="titulo_desglose"] .tabla th:nth-child(2),
+section[aria-labelledby="titulo_desglose"] .tabla td:nth-child(2),
+section[aria-labelledby="titulo_desglose"] .tabla .col_tickets_dev {
+  text-align: center;
+}
+
+section[aria-labelledby="titulo_desglose"] .tabla th:nth-child(n + 4),
+section[aria-labelledby="titulo_desglose"] .tabla td:nth-child(n + 4) {
+  text-align: right;
+}
+
 .al_derecha,
 .col_compra {
   text-align: right;
@@ -2623,6 +2643,10 @@ img {
   .tabla td {
     padding: 8px;
     white-space: normal;
+  }
+
+  section[aria-labelledby="titulo_desglose"] .tabla {
+    min-width: 0;
   }
 
   .tabla th {
