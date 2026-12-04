@@ -84,6 +84,19 @@ document.addEventListener("DOMContentLoaded", () => {
         }[caracter]));
     }
 
+    function limpiarCodigoSinSignos(valor) {
+        return String(valor ?? "")
+            .replace(/[^A-Za-z0-9]/g, "")
+            .slice(0, LIMITE_CODIGO_BARRAS);
+    }
+
+    // Permite letras, números, espacios, apóstrofe (') y paréntesis ()
+    function limpiarNombrePermitido(valor) {
+        return String(valor ?? "")
+            .replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9\s'()]/g, "")
+            .slice(0, LIMITE_BUSCAR_NOMBRE);
+    }
+
     function mostrarAvisoVenta(texto, tipo = "error") {
         clearTimeout(timerBanner);
         bannerVenta.textContent = texto;
@@ -149,28 +162,26 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const inicio = input.selectionStart ?? input.value.length;
-        const fin = input.selectionEnd ?? input.value.length;
-        const todoSeleccionado = inicio === 0 && fin === input.value.length;
-
+        const todoSeleccionado =
+            input.selectionStart === 0 && input.selectionEnd === input.value.length;
         if (evento.key === "0" && (input.value === "" || todoSeleccionado)) {
             evento.preventDefault();
             return;
         }
 
-        const valorSimulado =
+        const inicio = input.selectionStart ?? input.value.length;
+        const fin = input.selectionEnd ?? input.value.length;
+        const nuevoTexto =
             input.value.slice(0, inicio) + evento.key + input.value.slice(fin);
-        if (Number(valorSimulado) > MAX_CANTIDAD) {
+        if (Number(nuevoTexto) > MAX_CANTIDAD) {
             evento.preventDefault();
         }
     }
 
-    // Limpia cualquier carácter no numérico, cero a la izquierda o número mayor a 10,000 (incluso al pegar)
     function limpiarEnteroPositivo(valor) {
         const soloDigitos = String(valor ?? "").replace(/\D/g, "").replace(/^0+/, "");
         if (!soloDigitos) return "";
-        const numero = Math.min(MAX_CANTIDAD, Number(soloDigitos));
-        return String(numero);
+        return String(Math.min(MAX_CANTIDAD, Number(soloDigitos)));
     }
 
     function actualizarContadorVisual(valor) {
@@ -505,7 +516,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             catalogoProductos = datos.productos || [];
-            // Sincroniza stockMax de productos ya agregados al carrito
             carrito.forEach((item) => {
                 const prodActualizado = catalogoProductos.find((p) => p.id === item.id);
                 if (prodActualizado) {
@@ -523,10 +533,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Límite automático de 20 caracteres en Código de barras (al escribir o pegar)
+    // Bloqueo de signos y límite de 20 caracteres en Código de barras
     inputCodigo.addEventListener("input", () => {
-        if (inputCodigo.value.length > LIMITE_CODIGO_BARRAS) {
-            inputCodigo.value = inputCodigo.value.slice(0, LIMITE_CODIGO_BARRAS);
+        const limpio = limpiarCodigoSinSignos(inputCodigo.value);
+        if (inputCodigo.value !== limpio) {
+            inputCodigo.value = limpio;
         }
     });
 
@@ -535,7 +546,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (e.key !== "Enter") return;
         e.preventDefault();
 
-        const codigoEscaneado = inputCodigo.value.slice(0, LIMITE_CODIGO_BARRAS).trim();
+        const codigoEscaneado = limpiarCodigoSinSignos(inputCodigo.value);
         if (!codigoEscaneado) return;
 
         inputCodigo.value = "";
@@ -574,15 +585,16 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Búsqueda en tiempo real por nombre con límite automático de 60 caracteres
+    // Bloqueo de signos (excepto ' y ()) y límite de 60 caracteres en Buscar por nombre
     inputBuscarNombre.addEventListener("input", () => {
-        if (inputBuscarNombre.value.length > LIMITE_BUSCAR_NOMBRE) {
-            inputBuscarNombre.value = inputBuscarNombre.value.slice(0, LIMITE_BUSCAR_NOMBRE);
+        const limpio = limpiarNombrePermitido(inputBuscarNombre.value);
+        if (inputBuscarNombre.value !== limpio) {
+            inputBuscarNombre.value = limpio;
         }
 
         clearTimeout(timerBusqueda);
         timerBusqueda = setTimeout(() => {
-            cargarProductos(inputBuscarNombre.value.trim());
+            cargarProductos(limpio.trim());
         }, 180);
     });
 
@@ -644,7 +656,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // Deja disponible la venta recién guardada para el módulo de impresión de ticket
             window.ultimaVentaDolcetto = datos.venta;
             window.dispatchEvent(
                 new CustomEvent("dolcetto:venta-completada", { detail: datos.venta })
@@ -653,7 +664,7 @@ document.addEventListener("DOMContentLoaded", () => {
             carrito = [];
             actualizarContadorVisual(0);
             renderizarCarrito();
-            await cargarProductos(inputBuscarNombre.value.trim());
+            await cargarProductos(limpiarNombrePermitido(inputBuscarNombre.value).trim());
 
             mostrarAvisoVenta(
                 `Venta ${datos.venta.folioFormateado} registrada por $${formatoMoneda.format(
@@ -675,5 +686,7 @@ document.addEventListener("DOMContentLoaded", () => {
         inputCodigo.focus();
     });
 
-    window.addEventListener("focus", () => cargarProductos(inputBuscarNombre.value.trim()));
+    window.addEventListener("focus", () =>
+        cargarProductos(limpiarNombrePermitido(inputBuscarNombre.value).trim())
+    );
 });
