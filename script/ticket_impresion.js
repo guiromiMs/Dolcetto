@@ -5,7 +5,8 @@
         domicilio: "Av. Principal #120, Col. Centro",
         telefono: "669 123 4567",
         rfc: "DOL260101ABC",
-        mensajePie: "¡Gracias por su preferencia!"
+        mensajePie: "¡Gracias por su preferencia!",
+        politicaDevolucion: "Solo se permiten devoluciones de compras realizadas el mismo día."
     };
 
     const formatoMoneda = new Intl.NumberFormat("es-MX", {
@@ -29,6 +30,15 @@
 
     function formatearFecha(valor) {
         return String(valor || "").replace("T", " ").slice(0, 16);
+    }
+
+    function obtenerNombreSesion() {
+        try {
+            const u = JSON.parse(sessionStorage.getItem("usuario"));
+            return u?.nombre || u?.nombre_completo || u?.usuario || "";
+        } catch (e) {
+            return "";
+        }
     }
 
     function construirEncabezado(tituloDocumento, esReimpresion) {
@@ -67,14 +77,20 @@
             return `<tr><td colspan="4" class="centro">Sin productos registrados</td></tr>`;
         }
 
-        return items.map((item) => `
-            <tr>
-                <td class="col-cant">${Number(item.cantidad || 0)}</td>
-                <td class="col-desc">${escaparHTML(item.nombre)}</td>
-                <td class="col-num">${formatearDinero(item.precio_unitario)}</td>
-                <td class="col-num">${formatearDinero(item.importe)}</td>
-            </tr>
-        `).join("");
+        return items.map((item) => {
+            const cantidad = Number(item.cantidad ?? item.cantidad_devuelta ?? 0);
+            const precioUnitario = Number(item.precio_unitario ?? item.precio ?? 0);
+            const importe = Number(item.importe ?? item.subtotal ?? (cantidad * precioUnitario));
+
+            return `
+                <tr>
+                    <td class="col-cant">${cantidad}</td>
+                    <td class="col-desc">${escaparHTML(item.nombre || item.producto || "Producto")}</td>
+                    <td class="col-num">${formatearDinero(precioUnitario)}</td>
+                    <td class="col-num">${formatearDinero(importe)}</td>
+                </tr>
+            `;
+        }).join("");
     }
 
     function imprimirHTML(cuerpoHTML) {
@@ -183,6 +199,11 @@
                         margin-top: 10px;
                         font-size: 11px;
                     }
+                    .politica {
+                        margin-top: 5px;
+                        font-size: 10px;
+                        font-weight: 700;
+                    }
                 </style>
             </head>
             <body>
@@ -202,9 +223,6 @@
     function imprimirVenta(venta, opciones = {}) {
         if (!venta) return;
         const folio = venta.folioFormateado || `V-${String(venta.folio || "").padStart(4, "0")}`;
-        const filaDevuelto = Number(venta.total_devuelto || 0) > 0
-            ? `<div><span>Devuelto:</span><span>-${formatearDinero(venta.total_devuelto)}</span></div>`
-            : "";
 
         const html = `
             ${construirEncabezado("TICKET DE VENTA", Boolean(opciones.esReimpresion))}
@@ -231,11 +249,13 @@
             <div class="totales">
                 <div><span>Subtotal:</span><span>${formatearDinero(venta.subtotal)}</span></div>
                 <div><span>IVA (16%):</span><span>${formatearDinero(venta.iva)}</span></div>
-                ${filaDevuelto}
                 <div class="total-final"><span>TOTAL:</span><span>${formatearDinero(venta.total)}</span></div>
             </div>
             <div class="linea"></div>
-            <div class="centro pie">${escaparHTML(CONFIG_NEGOCIO.mensajePie)}</div>
+            <div class="centro pie">
+                <div>${escaparHTML(CONFIG_NEGOCIO.mensajePie)}</div>
+                <div class="politica">${escaparHTML(CONFIG_NEGOCIO.politicaDevolucion)}</div>
+            </div>
         `;
 
         imprimirHTML(html);
@@ -244,14 +264,37 @@
     function imprimirDevolucion(devolucion, opciones = {}) {
         if (!devolucion) return;
         const folio = devolucion.folioFormateado || `D-${String(devolucion.folio || "").padStart(4, "0")}`;
+        const listaItems = devolucion.items || devolucion.detalles || devolucion.productos || [];
+
+        const atendio =
+            devolucion.atendio ||
+            devolucion.usuario ||
+            devolucion.cajero ||
+            devolucion.operador ||
+            devolucion.empleado ||
+            obtenerNombreSesion() ||
+            "—";
+
+        const unidadesExplicitas = Number(
+            devolucion.unidades ??
+            devolucion.unidades_devueltas ??
+            devolucion.unidadesDevueltas ??
+            devolucion.total_unidades ??
+            0
+        );
+        const unidadesCalculadas = listaItems.reduce(
+            (acc, item) => acc + Number(item.cantidad ?? item.cantidad_devuelta ?? 0),
+            0
+        );
+        const totalUnidades = unidadesExplicitas > 0 ? unidadesExplicitas : unidadesCalculadas;
 
         const html = `
             ${construirEncabezado("COMPROBANTE DE DEVOLUCIÓN", Boolean(opciones.esReimpresion))}
             <div class="datos">
                 <div><span>Folio dev.:</span><strong>${escaparHTML(folio)}</strong></div>
                 <div><span>Venta orig.:</span><span>${escaparHTML(devolucion.ventaFolioFormateado || "—")}</span></div>
-                <div><span>Fecha:</span><span>${escaparHTML(formatearFecha(devolucion.fecha_hora))}</span></div>
-                <div><span>Atendió:</span><span>${escaparHTML(devolucion.usuario || "—")}</span></div>
+                <div><span>Fecha:</span><span>${escaparHTML(formatearFecha(devolucion.fecha_hora || devolucion.fecha))}</span></div>
+                <div><span>Atendió:</span><span>${escaparHTML(atendio)}</span></div>
             </div>
             <div class="motivo"><strong>Motivo:</strong> ${escaparHTML(devolucion.motivo || "—")}</div>
             <div class="linea"></div>
@@ -265,79 +308,19 @@
                     </tr>
                 </thead>
                 <tbody>
-                    ${construirFilasProductos(devolucion.items)}
+                    ${construirFilasProductos(listaItems)}
                 </tbody>
             </table>
             <div class="linea"></div>
             <div class="totales">
-                <div><span>Unidades devueltas:</span><span>${Number(devolucion.unidades || 0)}</span></div>
-                <div class="total-final"><span>TOTAL DEVUELTO:</span><span>${formatearDinero(devolucion.total_devuelto)}</span></div>
+                <div><span>Unidades devueltas:</span><span>${totalUnidades}</span></div>
+                <div class="total-final"><span>TOTAL DEVUELTO:</span><span>${formatearDinero(devolucion.total_devuelto ?? devolucion.total)}</span></div>
             </div>
             <div class="linea"></div>
-            <div class="centro pie">Conserve este comprobante para cualquier aclaración.</div>
-        `;
-
-        imprimirHTML(html);
-    }
-
-    function imprimirCompra(compra, opciones = {}) {
-        if (!compra) return;
-
-        const folio = compra.folioFormateado || `C-${String(compra.folio || "").padStart(4, "0")}`;
-        const proveedor = compra.proveedor || compra.proveedor_nombre || "—";
-        const fecha = formatearFecha(compra.fecha || compra.fecha_hora);
-        const factura = compra.factura || compra.folio_factura || "";
-        const notas = compra.notas || "";
-
-        const itemsNormalizados = (compra.items || compra.productos || compra.detalles || []).map((item) => {
-            const cantidad = Number(item.cantidad || 0);
-            const precioUnitario = Number(item.costo_unitario ?? item.costo ?? item.precio_unitario ?? 0);
-            const importe = Number(item.subtotal ?? item.importe ?? (cantidad * precioUnitario));
-            return {
-                cantidad,
-                nombre: item.nombre || item.producto || "Producto",
-                precio_unitario: precioUnitario,
-                importe
-            };
-        });
-
-        const filaFactura = factura
-            ? `<div><span>Factura:</span><span>${escaparHTML(factura)}</span></div>`
-            : "";
-
-        const bloqueNotas = notas
-            ? `<div class="motivo"><strong>Notas:</strong> ${escaparHTML(notas)}</div>`
-            : "";
-
-        const html = `
-            ${construirEncabezado("COMPROBANTE DE COMPRA", Boolean(opciones.esReimpresion))}
-            <div class="datos">
-                <div><span>Folio:</span><strong>${escaparHTML(folio)}</strong></div>
-                <div><span>Proveedor:</span><span>${escaparHTML(proveedor)}</span></div>
-                <div><span>Fecha:</span><span>${escaparHTML(fecha)}</span></div>
-                ${filaFactura}
+            <div class="centro pie">
+                <div>Conserve este comprobante para cualquier aclaración.</div>
+                <div class="politica">${escaparHTML(CONFIG_NEGOCIO.politicaDevolucion)}</div>
             </div>
-            ${bloqueNotas}
-            <div class="linea"></div>
-            <table>
-                <thead>
-                    <tr>
-                        <th class="col-cant">Cant</th>
-                        <th class="col-desc">Producto</th>
-                        <th class="col-num">Costo</th>
-                        <th class="col-num">Subt.</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${construirFilasProductos(itemsNormalizados)}
-                </tbody>
-            </table>
-            <div class="linea"></div>
-            <div class="totales">
-                <div class="total-final"><span>TOTAL COMPRA:</span><span>${formatearDinero(compra.total)}</span></div>
-            </div>
-            <div class="linea"></div>
-            <div class="centro pie">Entrada registrada en inventario.</div>
         `;
 
         imprimirHTML(html);
@@ -351,13 +334,8 @@
         imprimirDevolucion(e.detail, { esReimpresion: false });
     });
 
-    window.addEventListener("dolcetto:compra-completada", (e) => {
-        imprimirCompra(e.detail, { esReimpresion: false });
-    });
-
     window.TicketDolcetto = {
         imprimirVenta,
-        imprimirDevolucion,
-        imprimirCompra
+        imprimirDevolucion
     };
 })();
