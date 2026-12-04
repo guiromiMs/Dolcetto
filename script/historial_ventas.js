@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const tbodyVentas = document.getElementById("cuerpo_ventas");
     const navPaginacion = document.getElementById("paginacion");
 
-    // Crea el pie de tabla igual que en Reportes: "Mostrando 1–10 de 21" a la izquierda y paginación a la derecha
+    
     let spanConteoPaginacion = document.querySelector(".pie_tabla > span");
     if (!spanConteoPaginacion && navPaginacion && navPaginacion.parentNode) {
         const pieTabla = document.createElement("div");
@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const MAX_DIGITOS_FOLIO = 9;
     const POR_PAGINA_DEFECTO = 10;
 
-    // Banner arriba de la tabla para errores al abrir "Ver detalle"
+    // Banner arriba de la tabla para errores al abrir Ver detalle
     const bannerVentas = document.createElement("p");
     bannerVentas.className = "msj_error oculto";
     bannerVentas.setAttribute("role", "alert");

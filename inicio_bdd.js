@@ -60,10 +60,11 @@ function obtenerResumenInicio(umbralStockBajo = 10) {
         u.nombre_completo AS usuario,
         v.fecha_hora AS fecha_hora,
         v.total AS total
-        FROM VENTAS v
-        INNER JOIN USUARIOS u ON u.id = v.usuario_id
+      FROM VENTAS v
+      INNER JOIN USUARIOS u ON u.id = v.usuario_id
+      WHERE DATE(v.fecha_hora) = DATE('now', 'localtime')
 
-        UNION ALL
+      UNION ALL
 
       SELECT
         c.folio AS folio,
@@ -74,6 +75,7 @@ function obtenerResumenInicio(umbralStockBajo = 10) {
         c.total AS total
       FROM COMPRAS c
       INNER JOIN USUARIOS u ON u.id = c.usuario_id
+      WHERE DATE(c.fecha_hora) = DATE('now', 'localtime')
 
       UNION ALL
 
@@ -86,6 +88,7 @@ function obtenerResumenInicio(umbralStockBajo = 10) {
         d.total_devuelto AS total
       FROM DEVOLUCIONES d
       INNER JOIN USUARIOS u ON u.id = d.usuario_id
+      WHERE DATE(d.fecha_hora) = DATE('now', 'localtime')
 
       ORDER BY fecha_hora DESC, folio DESC`
     )
