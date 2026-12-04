@@ -10,6 +10,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const contenedorPaginacion = seccionesPaso1[1].querySelector(".dol_paginacion");
 
     const MAX_DIGITOS_FOLIO = 9;
+    const LIMITE_POR_PAGINA = 5;
+
+    // Crea el pie de tabla con "Mostrando X–Y de Z" a la izquierda y los botones a la derecha
+    const pieTablaVentas = document.createElement("div");
+    pieTablaVentas.className = "pie_tabla";
+
+    const spanConteoVentas = document.createElement("span");
+    spanConteoVentas.textContent = "Mostrando 0–0 de 0";
+
+    if (contenedorPaginacion && contenedorPaginacion.parentNode) {
+        contenedorPaginacion.style.marginTop = "0";
+        contenedorPaginacion.parentNode.insertBefore(pieTablaVentas, contenedorPaginacion);
+        pieTablaVentas.appendChild(spanConteoVentas);
+        pieTablaVentas.appendChild(contenedorPaginacion);
+    }
 
     // Limpiar de inmediato cualquier fila estática del HTML
     tbodyVentas.innerHTML = "";
@@ -291,9 +306,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function renderizarPaginacion(paginacion) {
+    function renderizarPaginacion(paginacion, cantidadEnPagina = 0) {
+        const pagina = Number(paginacion.pagina || 1);
+        const totalPaginas = Math.max(1, Number(paginacion.totalPaginas || 1));
+        const totalRegistros = Number(paginacion.totalRegistros || 0);
+
+        const desde = totalRegistros === 0 || cantidadEnPagina === 0
+            ? 0
+            : (pagina - 1) * LIMITE_POR_PAGINA + 1;
+        const hasta = totalRegistros === 0 || cantidadEnPagina === 0
+            ? 0
+            : desde + cantidadEnPagina - 1;
+
+        spanConteoVentas.textContent = `Mostrando ${desde}–${hasta} de ${totalRegistros}`;
+
         contenedorPaginacion.innerHTML = "";
-        const { pagina, totalPaginas } = paginacion;
 
         const btnPrev = document.createElement("button");
         btnPrev.type = "button";
@@ -371,18 +398,22 @@ document.addEventListener("DOMContentLoaded", () => {
         if (folio) params.set("folio", folio);
         params.set("fecha", fecha || hoy);
         params.set("pagina", String(pagina));
-        params.set("limite", "5");
+        params.set("limite", String(LIMITE_POR_PAGINA));
 
         try {
-            const resp = await fetch(`/api/devoluciones/ventas?${params.toString()}`);
+            const resp = await fetch(`/api/devoluciones/ventas?${params.toString()}`, { cache: "no-store" });
             const datos = await resp.json();
 
             if (!resp.ok || !datos.ok) {
                 throw new Error(datos.mensaje || "Error al buscar ventas");
             }
 
-            renderizarTablaVentas(datos.ventas || []);
-            renderizarPaginacion(datos.paginacion || { pagina: 1, totalPaginas: 1 });
+            const ventas = datos.ventas || [];
+            renderizarTablaVentas(ventas);
+            renderizarPaginacion(
+                datos.paginacion || { pagina: 1, totalPaginas: 1, totalRegistros: ventas.length },
+                ventas.length
+            );
         } catch (error) {
             console.error("Error al consultar ventas:", error);
             tbodyVentas.innerHTML = `
@@ -392,6 +423,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     </td>
                 </tr>
             `;
+            renderizarPaginacion({ pagina: 1, totalPaginas: 1, totalRegistros: 0 }, 0);
         }
     }
 
